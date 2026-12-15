@@ -158,3 +158,38 @@ h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.04em; }
   .user-access { align-items: flex-end; flex-direction: column; gap: 5px; }
   .footer { gap: 12px; font-size: 9px; }
 }
+
+/* Entrées de page et micro-interactions */
+.book-card { position: relative; transition: transform .24s ease, box-shadow .24s ease, border-color .24s ease; }
+.book-card:hover { transform: translateY(-4px); box-shadow: 0 14px 28px rgba(27, 45, 37, .1); }
+.notice.success { animation: toast-arrive .45s cubic-bezier(.2,.8,.2,1) both; }
+.reserve-button.pending { animation: button-breathe 1s ease-in-out infinite alternate; }
+.auth-layout.entering .auth-intro { animation: rise-in .72s cubic-bezier(.18,.72,.24,1) both; }
+.auth-layout.entering .auth-card { animation: card-in .78s cubic-bezier(.18,.72,.24,1) .12s both; }
+.auth-layout.entering .auth-note { animation: rise-in .58s ease-out .28s both; }
+.panel-enter { animation: panel-in .38s cubic-bezier(.18,.72,.24,1) both; }
+.library-view.entering .welcome-row { animation: rise-in .62s cubic-bezier(.18,.72,.24,1) both; }
+.library-view.entering .catalog-section { animation: rise-in .64s cubic-bezier(.18,.72,.24,1) .12s both; }
+.library-view.entering .reservations-section { animation: rise-in .64s cubic-bezier(.18,.72,.24,1) .22s both; }
+.library-view.entering .admin-section { animation: rise-in .64s cubic-bezier(.18,.72,.24,1) .28s both; }
+.book-card.entering { animation: card-in .58s cubic-bezier(.18,.72,.24,1) var(--enter-delay, 0ms) both; }
+.book-card.just-reserved { border-color: #7fb595; animation: book-celebrate .85s cubic-bezier(.2,.8,.2,1) both; }
+.book-card.just-reserved::after { content: '✓ Réservé'; position: absolute; z-index: 2; top: 12px; right: 12px; padding: 6px 9px; border: 1px solid rgba(255,255,255,.55); border-radius: 20px; color: #fff; background: var(--green); box-shadow: 0 4px 12px rgba(25,82,59,.22); font-size: 9px; font-weight: 700; animation: badge-pop .42s cubic-bezier(.2,1.5,.4,1) both; }
+.book-card.just-reserved .book-cover-frame { animation: cover-tilt .65s cubic-bezier(.2,.8,.2,1); }
+.reservation-item.just-added { border-color: #a6cbb0; background: linear-gradient(110deg, #f3faf4, #fff 70%); animation: reservation-arrive .58s cubic-bezier(.18,.72,.24,1) both; }
+.quota-pill.quota-pulse { animation: quota-pulse .75s cubic-bezier(.2,.8,.2,1); }
+
+@keyframes rise-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes card-in { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes panel-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes toast-arrive { from { opacity: 0; transform: translateY(-7px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes button-breathe { from { box-shadow: 0 0 0 0 rgba(39,118,91,.08); } to { box-shadow: 0 0 0 5px rgba(39,118,91,.1); } }
+@keyframes book-celebrate { 0% { transform: scale(1); box-shadow: 0 5px 16px rgba(27,45,37,.025); } 38% { transform: translateY(-7px) scale(1.025); box-shadow: 0 20px 34px rgba(39,118,91,.2); } 68% { transform: translateY(1px) scale(.995); } 100% { transform: translateY(0) scale(1); box-shadow: 0 9px 24px rgba(39,118,91,.09); } }
+@keyframes badge-pop { from { opacity: 0; transform: scale(.65) rotate(-5deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes cover-tilt { 0% { transform: rotate(0); } 35% { transform: rotate(-4deg) translateY(-3px); } 70% { transform: rotate(2deg); } 100% { transform: rotate(0); } }
+@keyframes reservation-arrive { from { opacity: 0; transform: translateX(14px) scale(.98); } to { opacity: 1; transform: translateX(0) scale(1); } }
+@keyframes quota-pulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(39,118,91,0); } 45% { transform: scale(1.08); box-shadow: 0 0 0 6px rgba(39,118,91,.11); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

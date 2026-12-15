@@ -14,6 +14,7 @@ let currentUser = null;
 let books = [];
 let activeCount = 0;
 let reservationLimit = 5;
+let recentBookId = null;
 const stockCoverUrls = [
   'https://images.unsplash.com/photo-1585521549926-ca6526bda09e?auto=format&fit=crop&w=320&h=450&q=80',
   'https://images.unsplash.com/photo-1589367046123-21af8a04a826?auto=format&fit=crop&w=320&h=450&q=80',
@@ -44,6 +45,10 @@ function setAuthTab(tab) {
   registerTab.classList.toggle('active', !showLogin);
   loginTab.setAttribute('aria-selected', String(showLogin));
   registerTab.setAttribute('aria-selected', String(!showLogin));
+  const activePanel = showLogin ? loginPanel : registerPanel;
+  activePanel.classList.remove('panel-enter');
+  void activePanel.offsetWidth;
+  activePanel.classList.add('panel-enter');
 }
 
 function enterLibrary(user) {
@@ -58,7 +63,7 @@ function enterLibrary(user) {
   const profileName = user.profile === 'teacher' ? 'Enseignant' : 'Étudiant';
   document.querySelector('#profile-label').textContent = user.role === 'admin' ? `${profileName} · Administrateur` : profileName;
   document.querySelector('#admin-panel').hidden = user.role !== 'admin';
-  refreshLibrary();
+  refreshLibrary({ entrance: true });
   if (user.role === 'admin') loadAdminUsers();
 }
 
@@ -77,9 +82,16 @@ function showLibraryMessage(text, kind = 'error') {
   libraryMessage.hidden = !text;
 }
 
-async function refreshLibrary() {
+async function refreshLibrary({ entrance = false } = {}) {
+  if (entrance) libraryView.classList.add('entering');
   await Promise.all([loadBooks(), loadReservations()]);
-  renderBooks();
+  renderBooks({ entrance });
+  if (entrance) {
+    window.setTimeout(() => {
+      libraryView.classList.remove('entering');
+      bookGrid.querySelectorAll('.entering').forEach((card) => card.classList.remove('entering'));
+    }, 1400);
+  }
 }
 
 async function loadBooks() {
@@ -104,7 +116,7 @@ async function loadReservations() {
   }
 }
 
-function renderBooks() {
+function renderBooks({ entrance = false } = {}) {
   const search = document.querySelector('#book-search').value.trim().toLocaleLowerCase('fr');
   const visibleBooks = books.filter((book) =>
     `${book.title} ${book.author} ${book.category}`.toLocaleLowerCase('fr').includes(search),
@@ -113,12 +125,20 @@ function renderBooks() {
     bookGrid.replaceChildren(makeEmptyState(search ? 'Aucun livre ne correspond à cette recherche.' : 'Le catalogue est vide.'));
     return;
   }
-  bookGrid.replaceChildren(...visibleBooks.map(makeBookCard));
+  bookGrid.replaceChildren(...visibleBooks.map((book, index) => {
+    const card = makeBookCard(book);
+    if (entrance) {
+      card.classList.add('entering');
+      card.style.setProperty('--enter-delay', `${Math.min(index, 9) * 55}ms`);
+    }
+    return card;
+  }));
 }
 
 function makeBookCard(book) {
   const card = document.createElement('article');
-  card.className = `book-card${book.available ? '' : ' unavailable'}`;
+  card.className = `book-card${book.available ? '' : ' unavailable'}${recentBookId === book.id ? ' just-reserved' : ''}`;
+  card.dataset.bookId = book.id;
   const top = document.createElement('div');
   top.className = 'book-top';
   const coverFrame = document.createElement('div');
@@ -185,7 +205,8 @@ function renderReservations(reservations) {
 
 function makeReservationCard(reservation) {
   const card = document.createElement('article');
-  card.className = 'reservation-item';
+  card.className = `reservation-item${recentBookId === reservation.documentId ? ' just-added' : ''}`;
+  card.dataset.bookId = reservation.documentId;
   const info = document.createElement('div');
   info.className = 'reservation-info';
   const icon = document.createElement('span');
@@ -211,11 +232,26 @@ function makeReservationCard(reservation) {
 
 async function reserveBook(book, button) {
   button.disabled = true;
+  button.classList.add('pending');
+  button.textContent = 'Réservation…';
   try {
     await api('/api/reservations', { method: 'POST', body: JSON.stringify({ bookTitle: book.title }) });
+    recentBookId = book.id;
     showLibraryMessage(`« ${book.title} » est réservé.`, 'success');
     await refreshLibrary();
+    const quota = document.querySelector('.quota-pill');
+    quota.classList.remove('quota-pulse');
+    void quota.offsetWidth;
+    quota.classList.add('quota-pulse');
+    window.setTimeout(() => quota.classList.remove('quota-pulse'), 1000);
+    window.setTimeout(() => {
+      document.querySelectorAll('.just-reserved, .just-added').forEach((element) => {
+        element.classList.remove('just-reserved', 'just-added');
+      });
+      recentBookId = null;
+    }, 1800);
   } catch (error) {
+    recentBookId = null;
     showLibraryMessage(error.message);
     await refreshLibrary();
   }
@@ -349,6 +385,8 @@ document.querySelector('#logout-button').addEventListener('click', async () => {
 });
 
 document.querySelector('#book-search').addEventListener('input', renderBooks);
+
+requestAnimationFrame(() => authView.classList.add('entering'));
 
 api('/api/auth/me')
   .then((data) => enterLibrary(data.user))
