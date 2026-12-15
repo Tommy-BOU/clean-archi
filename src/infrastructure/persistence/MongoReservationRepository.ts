@@ -28,6 +28,20 @@ export class MongoReservationRepository implements ReservationRepository {
     const rows = await this.database.reservations.find({ active: true }, { projection: { documentId: 1, _id: 0 } }).toArray();
     return [...new Set(rows.map((item) => item.documentId))];
   }
+  async listAll(): Promise<Reservation[]> {
+    return (await this.database.reservations.find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).toArray()) as Reservation[];
+  }
+  async isDocumentReservedExcept(documentId: string, reservationId: string): Promise<boolean> {
+    return (await this.database.reservations.countDocuments(
+      { documentId, active: true, id: { $ne: reservationId } }, { limit: 1 },
+    )) > 0;
+  }
+  async delete(id: string): Promise<boolean> {
+    return (await this.database.reservations.deleteOne({ id })).deletedCount > 0;
+  }
+  async deleteByUser(userId: string): Promise<void> {
+    await this.database.reservations.deleteMany({ userId });
+  }
   async save(reservation: Reservation): Promise<void> {
     try { await this.database.reservations.replaceOne({ id: reservation.id }, reservation, { upsert: true }); }
     catch (error) {

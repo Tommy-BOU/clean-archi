@@ -29,6 +29,29 @@ export class JsonAuthRepository implements AuthRepository {
     });
   }
 
+  updateUser(id: string, changes: Pick<StoredUser, 'name' | 'email' | 'profile'>): Promise<'updated' | 'not-found' | 'duplicate-email'> {
+    return this.database.transaction((state) => {
+      const user = state.users.find((item) => item.id === id);
+      if (!user) return 'not-found';
+      if (state.users.some((item) => item.id !== id && item.email === changes.email)) return 'duplicate-email';
+      Object.assign(user, changes);
+      this.database.markDirty();
+      return 'updated';
+    });
+  }
+
+  deleteUser(id: string): Promise<'deleted' | 'not-found' | 'last-admin'> {
+    return this.database.transaction((state) => {
+      const user = state.users.find((item) => item.id === id);
+      if (!user) return 'not-found';
+      if (user.role === 'admin' && state.users.filter((item) => item.role === 'admin').length === 1) return 'last-admin';
+      state.users = state.users.filter((item) => item.id !== id);
+      state.sessions = state.sessions.filter((session) => session.userId !== id);
+      this.database.markDirty();
+      return 'deleted';
+    });
+  }
+
   listUsers(): Promise<StoredUser[]> {
     return this.database.transaction((state) => state.users.map((user) => ({ ...user })));
   }

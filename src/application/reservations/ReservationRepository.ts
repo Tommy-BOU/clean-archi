@@ -12,7 +12,11 @@ export interface ReservationRepository {
   countActive(userId: string): Promise<number>;
   isDocumentReserved(documentId: string): Promise<boolean>;
   listActiveDocumentIds(): Promise<string[]>;
+  listAll(): Promise<Reservation[]>;
+  isDocumentReservedExcept(documentId: string, reservationId: string): Promise<boolean>;
   save(reservation: Reservation): Promise<void>;
+  delete(id: string): Promise<boolean>;
+  deleteByUser(userId: string): Promise<void>;
   findById(id: string): Promise<Reservation | null>;
   findByUser(userId: string): Promise<Reservation[]>;
 }

@@ -31,7 +31,7 @@ export function createApp(
   app.use('/api/auth', createAuthRouter(auth));
   app.use('/api/books', createBooksRouter(books, reservations, requireUser));
   app.use('/api/reservations', createReservationsRouter(reservations, books, requireUser));
-  app.use('/api/admin', createAdminRouter(auth, requireUser, requireAdmin));
+  app.use('/api/admin', createAdminRouter(auth, books, reservations, requireUser, requireAdmin));
   app.use('/api/orders', createOrdersRouter(orders));
 
   app.use((_request, response) => {

@@ -45,8 +45,12 @@ Les sessions sont conservées dans MongoDB et le navigateur reçoit un cookie `H
 - `GET /api/reservations` : consulter ses propres réservations (connexion requise).
 - `POST /api/reservations` : réserver un livre du catalogue par son titre avec `{ "bookTitle": "Le Petit Prince" }` (connexion requise).
 - `POST /api/reservations/:id/cancel` : annuler une de ses réservations (connexion requise).
-- `GET /api/admin/users` : lister les membres (admin requis).
-- `PATCH /api/admin/users/:id/role` : attribuer `admin` ou `member` (admin requis).
+- `/api/admin/books` : CRUD du catalogue (admin requis). Les titres normalisés sont uniques ; un livre avec une réservation active ne peut pas être supprimé.
+- `/api/admin/users` : CRUD des comptes (admin requis). La création admin produit un membre ; l'attribution du rôle admin reste une action séparée. Le dernier admin ne peut pas être supprimé.
+- `/api/admin/users/:id/role` : attribuer `admin` ou `member` (admin requis).
+- `/api/admin/reservations` : CRUD de toutes les réservations (admin requis), avec application du profil, du quota et de la disponibilité du membre et du livre ciblés.
+
+L'interface admin présente uniquement la console de gestion des livres, des utilisateurs et des réservations ; les vues personnelles de catalogue et de réservation sont réservées aux membres.
 
 L'identité et le profil proviennent de la session côté serveur ; le client ne peut pas réserver pour un autre usager ni choisir son quota. Les étudiants ont un plafond de 5 réservations actives et les enseignants de 10. Chaque titre du catalogue ne peut avoir qu'une réservation active à la fois ; une annulation le rend de nouveau disponible. Les tentatives sur un titre déjà réservé ou au-delà du quota renvoient `409` sans enregistrer la réservation.
 

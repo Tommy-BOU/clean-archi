@@ -79,10 +79,16 @@ class MemoryReservations implements ReservationRepository {
   async countActive(userId: string): Promise<number> { return this.activeByUser.get(userId) ?? 0; }
   async isDocumentReserved(documentId: string): Promise<boolean> { return this.reservedDocumentIds.has(documentId); }
   async listActiveDocumentIds(): Promise<string[]> { return [...this.reservedDocumentIds]; }
+  async listAll(): Promise<Reservation[]> { return [...this.items]; }
+  async isDocumentReservedExcept(documentId: string, reservationId: string): Promise<boolean> {
+    return this.items.some((item) => item.id !== reservationId && item.documentId === documentId && item.active);
+  }
   async save(reservation: Reservation): Promise<void> {
     if (this.failNextSave) { const error = this.failNextSave; this.failNextSave = null; throw error; }
     this.items.push(reservation);
   }
   async findById(id: string): Promise<Reservation | null> { return this.items.find((item) => item.id === id) ?? null; }
   async findByUser(userId: string): Promise<Reservation[]> { return this.items.filter((item) => item.userId === userId); }
+  async delete(id: string): Promise<boolean> { const before = this.items.length; this.items = this.items.filter((item) => item.id !== id); return this.items.length !== before; }
+  async deleteByUser(userId: string): Promise<void> { this.items = this.items.filter((item) => item.userId !== userId); }
 }

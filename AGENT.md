@@ -53,3 +53,5 @@ Les données MongoDB actives sont réparties entre `books`, `users`, `sessions`,
 Les couvertures Open Library sont des URLs distantes stockées dans les livres. Garder une photo Unsplash de repli dans le front en cas de couverture absente ou inaccessible.
 
 Garder le front en JavaScript natif, appeler l'API sur la même origine et insérer les données utilisateur dans le DOM avec des propriétés textuelles plutôt qu'avec `innerHTML`.
+
+La console admin n'affiche pas l'espace personnel de réservation. Elle utilise `/api/admin/books`, `/api/admin/users` et `/api/admin/reservations` pour leur CRUD. La création d'un compte dans l'admin le laisse toujours au rôle `member`; seul le endpoint de rôle admin peut attribuer le privilège. Les tests unitaires sont dans `tests/unit` et doivent précéder les changements des règles métier.

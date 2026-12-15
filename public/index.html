@@ -71,16 +71,16 @@
       <section id="library-view" class="library-view" hidden>
         <div class="welcome-row">
           <div>
-            <p class="eyebrow">VOTRE ESPACE</p>
+            <p id="welcome-eyebrow" class="eyebrow">VOTRE ESPACE</p>
             <h1>Bonjour <span id="welcome-name"></span></h1>
-            <p class="welcome-copy">Parcourez le catalogue et réservez le prochain livre qui vous tente.</p>
+            <p id="welcome-copy" class="welcome-copy">Parcourez le catalogue et réservez le prochain livre qui vous tente.</p>
           </div>
           <div class="profile-card"><span id="profile-avatar" class="profile-avatar">U</span><div><strong id="profile-name"></strong><span id="profile-label"></span></div></div>
         </div>
 
         <div id="library-message" class="notice" role="status" aria-live="polite" hidden></div>
 
-        <section class="catalog-section" aria-labelledby="catalog-title">
+        <section id="member-catalog-section" class="catalog-section" aria-labelledby="catalog-title">
           <div class="section-heading">
             <div><p class="eyebrow">À DÉCOUVRIR <span id="catalog-count" class="catalog-count"></span></p><h2 id="catalog-title">Le catalogue</h2></div>
             <div class="catalog-tools">
@@ -101,7 +101,7 @@
           </nav>
         </section>
 
-        <section class="reservations-section" aria-labelledby="reservations-title">
+        <section id="member-reservations-section" class="reservations-section" aria-labelledby="reservations-title">
           <div class="section-heading reservations-heading">
             <div><p class="eyebrow">VOTRE SÉLECTION</p><h2 id="reservations-title">Mes réservations</h2></div>
             <div class="quota-pill"><span class="quota-dot"></span><span id="quota-label">Quota : —</span></div>
@@ -110,10 +110,36 @@
         </section>
 
         <section id="admin-panel" class="admin-section" aria-labelledby="admin-title" hidden>
-          <div class="section-heading"><div><p class="eyebrow">GESTION DES ACCÈS</p><h2 id="admin-title">Comptes membres</h2></div><span class="admin-badge">ADMIN</span></div>
-          <p class="section-description">Seuls les administrateurs peuvent attribuer ou retirer le rôle administrateur.</p>
-          <div id="users-list" class="users-list"><div class="loading-state">Chargement des comptes…</div></div>
+          <div class="section-heading"><div><p class="eyebrow">PILOTAGE DU RÉSEAU</p><h2 id="admin-title">Console d’administration</h2></div><span class="admin-badge">ADMIN</span></div>
+          <p class="section-description">Gérez le catalogue, les comptes et les réservations du réseau.</p>
+          <div id="admin-message" class="notice" role="status" aria-live="polite" hidden></div>
+          <nav class="admin-tabs" aria-label="Rubriques d’administration">
+            <button type="button" class="admin-tab active" data-admin-tab="books">Livres</button>
+            <button type="button" class="admin-tab" data-admin-tab="users">Utilisateurs</button>
+            <button type="button" class="admin-tab" data-admin-tab="reservations">Réservations</button>
+          </nav>
+          <section id="admin-books-panel" class="admin-tab-panel" aria-labelledby="admin-books-title">
+            <div class="admin-panel-heading"><h3 id="admin-books-title">Catalogue</h3><button id="admin-add-book" class="primary-button compact-button" type="button">Ajouter un livre <span aria-hidden="true">＋</span></button></div>
+            <div id="admin-books-list" class="admin-records"><div class="loading-state">Chargement des livres…</div></div>
+          </section>
+          <section id="admin-users-panel" class="admin-tab-panel" aria-labelledby="admin-users-title" hidden>
+            <div class="admin-panel-heading"><h3 id="admin-users-title">Comptes</h3><button id="admin-add-user" class="primary-button compact-button" type="button">Créer un compte <span aria-hidden="true">＋</span></button></div>
+            <div id="users-list" class="admin-records"><div class="loading-state">Chargement des comptes…</div></div>
+          </section>
+          <section id="admin-reservations-panel" class="admin-tab-panel" aria-labelledby="admin-reservations-title" hidden>
+            <div class="admin-panel-heading"><h3 id="admin-reservations-title">Réservations</h3><button id="admin-add-reservation" class="primary-button compact-button" type="button">Créer une réservation <span aria-hidden="true">＋</span></button></div>
+            <div id="admin-reservations-list" class="admin-records"><div class="loading-state">Chargement des réservations…</div></div>
+          </section>
         </section>
+
+        <dialog id="admin-dialog" class="admin-dialog">
+          <form id="admin-dialog-form" class="admin-dialog-form">
+            <div class="dialog-heading"><div><p class="eyebrow">ADMINISTRATION</p><h2 id="admin-dialog-title"></h2></div><button id="admin-dialog-close" class="dialog-close" type="button" aria-label="Fermer">×</button></div>
+            <div id="admin-dialog-fields" class="dialog-fields"></div>
+            <p id="admin-dialog-error" class="form-message" role="status" aria-live="polite"></p>
+            <div class="dialog-actions"><button class="quiet-button" type="button" id="admin-dialog-cancel">Annuler</button><button class="primary-button" type="submit">Enregistrer</button></div>
+          </form>
+        </dialog>
       </section>
 
       <footer class="footer"><span>Portail de réservation des médiathèques · Couvertures via <a href="https://openlibrary.org/" target="_blank" rel="noreferrer">Open Library</a>, photos de repli via <a href="https://unsplash.com/" target="_blank" rel="noreferrer">Unsplash</a></span><a href="/api/health">État de l’API <span aria-hidden="true">↗</span></a></footer>

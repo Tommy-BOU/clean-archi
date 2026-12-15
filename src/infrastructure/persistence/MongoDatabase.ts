@@ -34,8 +34,13 @@ export class MongoDatabase {
   async initialize(): Promise<void> {
     await this.client.connect();
     this.database = this.client.db(this.databaseName);
+    const booksMissingKey = await this.books.find({ normalizedTitle: { $exists: false } }).project({ id: 1, title: 1 }).toArray();
+    await Promise.all(booksMissingKey.map((book) => this.books.updateOne(
+      { id: book.id }, { $set: { normalizedTitle: normalizeTitle(book.title) } },
+    )));
     await Promise.all([
       this.books.createIndex({ id: 1 }, { unique: true }),
+      this.books.createIndex({ normalizedTitle: 1 }, { unique: true }),
       this.users.createIndex({ id: 1 }, { unique: true }),
       this.users.createIndex({ email: 1 }, { unique: true }),
       this.sessions.createIndex({ tokenHash: 1 }, { unique: true }),
@@ -94,7 +99,11 @@ export class MongoDatabase {
       return records.length;
     };
     let imported = 0;
-    imported += await upsertBatch(this.books, 'id', (data.books ?? []) as BookDocument[]);
+    const migratedBooks = (data.books ?? []).map((book) => ({
+      ...book,
+      normalizedTitle: normalizeTitle(book.title),
+    })) as BookDocument[];
+    imported += await upsertBatch(this.books, 'id', migratedBooks);
     imported += await upsertBatch(this.users, 'id', (data.users ?? []) as UserDocument[]);
     imported += await upsertBatch(this.sessions, 'tokenHash', (data.sessions ?? []) as SessionDocument[]);
     imported += await upsertBatch(this.reservations, 'id', reservations as ReservationDocument[]);
@@ -111,4 +120,8 @@ export class MongoDatabase {
     if (!this.database) throw new Error('La base MongoDB n’est pas initialisée.');
     return this.database.collection<T>(name);
   }
+}
+
+export function normalizeTitle(title: string): string {
+  return title.normalize('NFKC').trim().toLocaleLowerCase('fr');
 }

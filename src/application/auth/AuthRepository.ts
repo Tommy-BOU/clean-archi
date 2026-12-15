@@ -5,6 +5,8 @@ export interface AuthRepository {
   findByEmail(email: string): Promise<StoredUser | null>;
   findById(id: string): Promise<StoredUser | null>;
   createUser(user: StoredUser): Promise<boolean>;
+  updateUser(id: string, changes: Pick<StoredUser, 'name' | 'email' | 'profile'>): Promise<'updated' | 'not-found' | 'duplicate-email'>;
+  deleteUser(id: string): Promise<'deleted' | 'not-found' | 'last-admin'>;
   listUsers(): Promise<StoredUser[]>;
   hasAdmin(): Promise<boolean>;
   assignRole(userId: string, role: AccountRole): Promise<'updated' | 'not-found' | 'last-admin'>;

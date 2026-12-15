@@ -132,6 +132,19 @@ h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.04em; }
 .admin-section .section-heading { align-items: center; }
 .admin-badge { padding: 5px 7px; border-radius: 4px; color: #775c10; background: #fff3cf; font-size: 9px; font-weight: 800; letter-spacing: .08em; }
 .section-description { margin: -7px 0 14px; color: #7e8a82; font-size: 10px; }
+.admin-tabs { display: flex; gap: 5px; margin: 20px 0 18px; padding: 4px; border: 1px solid #e8ece8; border-radius: 8px; background: #f5f7f5; }
+.admin-tab { padding: 9px 13px; border: 0; border-radius: 5px; color: #78857d; background: transparent; cursor: pointer; font-size: 10px; font-weight: 650; }
+.admin-tab.active { color: var(--green-dark); background: #fff; box-shadow: 0 1px 5px rgba(27,45,37,.08); }
+.admin-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
+.admin-panel-heading h3 { margin: 0; font-size: 14px; }
+.compact-button { width: auto; min-height: 34px; gap: 12px; margin: 0; padding: 0 11px; font-size: 10px; }
+.admin-records { max-height: 520px; overflow: auto; border-top: 1px solid #eef0ed; }
+.admin-record { display: flex; min-height: 58px; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 2px; border-bottom: 1px solid #eef0ed; }
+.admin-record-copy { min-width: 0; }
+.admin-record-copy strong, .admin-record-copy span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-record-copy strong { font-size: 11px; }
+.admin-record-copy span { margin-top: 4px; color: #89958d; font-size: 9px; }
+.admin-record-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
 .user-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 11px 0; border-top: 1px solid #eef0ed; }
 .user-identity strong, .user-identity span { display: block; }
 .user-identity strong { font-size: 11px; }
@@ -141,6 +154,24 @@ h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.04em; }
 .role-button { padding: 6px 8px; border: 1px solid #e4e9e4; border-radius: 5px; color: var(--green); background: white; cursor: pointer; font-size: 9px; font-weight: 600; }
 .role-button:hover { border-color: #9dbca5; background: #f7faf7; }
 .role-button:disabled { opacity: .5; cursor: wait; }
+.danger-button { padding: 6px 8px; border: 1px solid #efd9d7; border-radius: 5px; color: #a64e49; background: white; cursor: pointer; font-size: 9px; font-weight: 600; }
+.danger-button:hover { border-color: #d7aaa6; background: #fff7f5; }
+.admin-dialog { width: min(500px, calc(100% - 28px)); max-height: min(90vh, 760px); overflow: auto; padding: 0; border: 1px solid #e0e6e1; border-radius: 14px; color: var(--ink); background: #fff; box-shadow: 0 24px 80px rgba(20,35,28,.24); }
+.admin-dialog::backdrop { background: rgba(22,36,29,.42); backdrop-filter: blur(3px); }
+.admin-dialog-form { padding: 22px; }
+.dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.dialog-heading .eyebrow { margin-bottom: 5px; font-size: 8px; }
+.dialog-heading h2 { font-size: 19px; }
+.dialog-close { width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 50%; color: #64736c; background: #fff; cursor: pointer; font-size: 20px; line-height: 1; }
+.dialog-fields { display: grid; gap: 12px; }
+.dialog-field { display: grid; gap: 6px; color: #52635a; font-size: 10px; font-weight: 650; }
+.dialog-field input, .dialog-field select, .dialog-field textarea { width: 100%; min-height: 38px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; outline: none; color: var(--ink); background: #fff; font-size: 11px; font-weight: 400; }
+.dialog-field textarea { min-height: 80px; resize: vertical; }
+.dialog-field input:focus, .dialog-field select:focus, .dialog-field textarea:focus { border-color: #80ae95; box-shadow: 0 0 0 3px rgba(39,118,91,.1); }
+.dialog-checkbox { display: flex; align-items: center; gap: 8px; color: #52635a; font-size: 10px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 15px; }
+.dialog-actions .primary-button { width: auto; min-height: 36px; margin: 0; padding: 0 14px; }
+.dialog-actions .quiet-button { min-height: 36px; }
 .footer { display: flex; justify-content: space-between; padding: 24px 0 30px; border-top: 1px solid rgba(29, 41, 37, .08); color: #98a29c; font-size: 10px; }
 .footer a { color: #6b7b72; text-decoration: none; }
 .footer a:hover { color: var(--green); }
@@ -183,6 +214,11 @@ h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.04em; }
   .search-box input { font-size: 10px; }
   .reservations-list { grid-template-columns: 1fr; }
   .admin-section { padding: 17px 13px 12px; }
+  .admin-record { align-items: flex-start; flex-direction: column; }
+  .admin-record-actions { flex-wrap: wrap; }
+  .admin-tabs { overflow-x: auto; }
+  .admin-tab { flex: 1 0 auto; }
+  .admin-panel-heading { align-items: flex-start; flex-direction: column; }
   .user-row { align-items: flex-start; }
   .user-access { align-items: flex-end; flex-direction: column; gap: 5px; }
   .footer { gap: 12px; font-size: 9px; }

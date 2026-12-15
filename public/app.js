@@ -9,9 +9,18 @@ const libraryMessage = document.querySelector('#library-message');
 const bookGrid = document.querySelector('#book-grid');
 const reservationsList = document.querySelector('#reservations-list');
 const usersList = document.querySelector('#users-list');
+const adminBooksList = document.querySelector('#admin-books-list');
+const adminReservationsList = document.querySelector('#admin-reservations-list');
+const adminDialog = document.querySelector('#admin-dialog');
+const adminDialogForm = document.querySelector('#admin-dialog-form');
+const adminDialogFields = document.querySelector('#admin-dialog-fields');
+const adminMessage = document.querySelector('#admin-message');
 
 let currentUser = null;
 let books = [];
+let adminBooks = [];
+let adminUsers = [];
+let adminReservations = [];
 let activeCount = 0;
 let reservationLimit = 5;
 let recentBookId = null;
@@ -65,9 +74,15 @@ function enterLibrary(user) {
   document.querySelector('#profile-avatar').textContent = (user.name[0] || 'U').toUpperCase();
   const profileName = user.profile === 'teacher' ? 'Enseignant' : 'Étudiant';
   document.querySelector('#profile-label').textContent = user.role === 'admin' ? `${profileName} · Administrateur` : profileName;
-  document.querySelector('#admin-panel').hidden = user.role !== 'admin';
+  const isAdmin = user.role === 'admin';
+  document.querySelector('#welcome-eyebrow').textContent = isAdmin ? 'ESPACE ADMINISTRATEUR' : 'VOTRE ESPACE';
+  document.querySelector('#welcome-copy').textContent = isAdmin
+    ? 'Gérez les livres, les accès et les réservations du réseau.'
+    : 'Parcourez le catalogue et réservez le prochain livre qui vous tente.';
+  document.querySelector('#member-catalog-section').hidden = isAdmin;
+  document.querySelector('#member-reservations-section').hidden = isAdmin;
+  document.querySelector('#admin-panel').hidden = !isAdmin;
   refreshLibrary({ entrance: true });
-  if (user.role === 'admin') loadAdminUsers();
 }
 
 function leaveLibrary() {
@@ -87,6 +102,11 @@ function showLibraryMessage(text, kind = 'error') {
 
 async function refreshLibrary({ entrance = false } = {}) {
   if (entrance) libraryView.classList.add('entering');
+  if (currentUser?.role === 'admin') {
+    await loadAdminData();
+    if (entrance) window.setTimeout(() => libraryView.classList.remove('entering'), 1400);
+    return;
+  }
   await Promise.all([loadBooks(), loadReservations()]);
   renderBooks({ entrance });
   if (entrance) {
@@ -349,55 +369,238 @@ async function cancelReservation(id, button) {
   }
 }
 
-async function loadAdminUsers() {
+async function loadAdminData() {
   try {
-    const data = await api('/api/admin/users');
-    usersList.replaceChildren(...data.users.map(makeUserRow));
+    const [bookData, userData, reservationData] = await Promise.all([
+      api('/api/admin/books'), api('/api/admin/users'), api('/api/admin/reservations'),
+    ]);
+    adminBooks = bookData.books || [];
+    adminUsers = userData.users || [];
+    adminReservations = reservationData.reservations || [];
+    renderAdminBooks();
+    renderAdminUsers();
+    renderAdminReservations();
   } catch (error) {
-    usersList.replaceChildren(makeEmptyState(error.message));
+    showAdminMessage(error.message);
   }
 }
 
-function makeUserRow(user) {
+function renderAdminBooks() {
+  adminBooksList.replaceChildren(...adminBooks.map(makeAdminBookRow));
+  if (!adminBooks.length) adminBooksList.append(makeEmptyState('Aucun livre dans le catalogue.'));
+}
+
+function makeAdminBookRow(book) {
   const row = document.createElement('div');
-  row.className = 'user-row';
+  row.className = 'admin-record';
   const identity = document.createElement('div');
-  identity.className = 'user-identity';
+  identity.className = 'admin-record-copy';
   const name = document.createElement('strong');
-  name.textContent = user.name;
+  name.textContent = book.title;
   const detail = document.createElement('span');
-  detail.textContent = `${user.email} · ${user.profile === 'teacher' ? 'Enseignant' : 'Étudiant'}`;
+  detail.textContent = `${book.author} · ${book.category} · ${book.year}`;
   identity.append(name, detail);
-  const access = document.createElement('div');
-  access.className = 'user-access';
-  const role = document.createElement('span');
-  role.className = 'user-role';
-  role.textContent = user.role === 'admin' ? 'Administrateur' : 'Membre';
-  access.append(role);
-  if (user.id !== currentUser.id) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'role-button';
-    button.textContent = user.role === 'admin' ? 'Retirer admin' : 'Donner admin';
-    button.addEventListener('click', () => changeUserRole(user.id, user.role === 'admin' ? 'member' : 'admin', button));
-    access.append(button);
-  }
-  row.append(identity, access);
+  const actions = document.createElement('div');
+  actions.className = 'admin-record-actions';
+  actions.append(actionButton('Modifier', () => openBookDialog(book)), actionButton('Supprimer', () => deleteAdminBook(book), 'danger-button'));
+  row.append(identity, actions);
   return row;
 }
 
-async function changeUserRole(userId, role, button) {
-  button.disabled = true;
-  try {
-    await api(`/api/admin/users/${encodeURIComponent(userId)}/role`, {
-      method: 'PATCH',
-      body: JSON.stringify({ role }),
-    });
-    await loadAdminUsers();
-  } catch (error) {
-    showLibraryMessage(error.message);
-    button.disabled = false;
+function renderAdminUsers() {
+  usersList.replaceChildren(...adminUsers.map(makeAdminUserRow));
+  if (!adminUsers.length) usersList.append(makeEmptyState('Aucun compte utilisateur.'));
+}
+
+function makeAdminUserRow(user) {
+  const row = document.createElement('div');
+  row.className = 'admin-record';
+  const identity = document.createElement('div');
+  identity.className = 'admin-record-copy';
+  const name = document.createElement('strong');
+  name.textContent = user.name;
+  const detail = document.createElement('span');
+  detail.textContent = `${user.email} · ${user.profile === 'teacher' ? 'Enseignant' : 'Étudiant'} · ${user.role === 'admin' ? 'Administrateur' : 'Membre'}`;
+  identity.append(name, detail);
+  const actions = document.createElement('div');
+  actions.className = 'admin-record-actions';
+  actions.append(actionButton('Modifier', () => openUserDialog(user)));
+  if (user.id !== currentUser.id) {
+    actions.append(actionButton(user.role === 'admin' ? 'Retirer admin' : 'Donner admin', () => changeUserRole(user), 'role-button'));
+    actions.append(actionButton('Supprimer', () => deleteAdminUser(user), 'danger-button'));
   }
+  row.append(identity, actions);
+  return row;
+}
+
+function renderAdminReservations() {
+  adminReservationsList.replaceChildren(...adminReservations.map(makeAdminReservationRow));
+  if (!adminReservations.length) adminReservationsList.append(makeEmptyState('Aucune réservation enregistrée.'));
+}
+
+function makeAdminReservationRow(reservation) {
+  const row = document.createElement('div');
+  row.className = 'admin-record';
+  const identity = document.createElement('div');
+  identity.className = 'admin-record-copy';
+  const name = document.createElement('strong');
+  name.textContent = reservation.book?.title || `Livre ${reservation.documentId}`;
+  const detail = document.createElement('span');
+  detail.textContent = `${reservation.user?.name || 'Compte supprimé'} · ${reservation.active ? 'Active' : 'Terminée'} · ${new Date(reservation.createdAt).toLocaleDateString('fr-FR')}`;
+  identity.append(name, detail);
+  const actions = document.createElement('div');
+  actions.className = 'admin-record-actions';
+  actions.append(actionButton('Modifier', () => openReservationDialog(reservation)), actionButton('Supprimer', () => deleteAdminReservation(reservation), 'danger-button'));
+  row.append(identity, actions);
+  return row;
+}
+
+function actionButton(label, action, className = 'role-button') {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.textContent = label;
+  button.addEventListener('click', action);
+  return button;
+}
+
+function openBookDialog(book = null) {
+  openAdminDialog(book ? 'Modifier le livre' : 'Ajouter un livre', [
+    { name: 'title', label: 'Titre', value: book?.title || '', maxLength: 180, required: true },
+    { name: 'author', label: 'Auteur', value: book?.author || '', maxLength: 140, required: true },
+    { name: 'category', label: 'Genre', value: book?.category || '', maxLength: 80, required: true },
+    { name: 'year', label: 'Année', type: 'number', value: book?.year ?? new Date().getFullYear(), min: 0, max: 2200, required: true },
+    { name: 'description', label: 'Description', type: 'textarea', value: book?.description || '', maxLength: 3000, required: true },
+    { name: 'coverUrl', label: 'URL de couverture (facultative)', value: book?.coverUrl || '', maxLength: 1000 },
+  ], async (values) => {
+    const editing = Boolean(book);
+    await api(editing ? `/api/admin/books/${encodeURIComponent(book.id)}` : '/api/admin/books', {
+      method: editing ? 'PUT' : 'POST', body: JSON.stringify({ ...values, year: Number(values.year) }),
+    });
+    adminDialog.close();
+    showAdminMessage(editing ? 'Livre modifié.' : 'Livre ajouté.', 'success');
+    await loadAdminData();
+  });
+}
+
+function openUserDialog(user = null) {
+  openAdminDialog(user ? 'Modifier le compte' : 'Créer un compte membre', [
+    { name: 'name', label: 'Nom complet', value: user?.name || '', minLength: 2, maxLength: 80, required: true },
+    { name: 'email', label: 'Adresse e-mail', type: 'email', value: user?.email || '', maxLength: 254, required: true },
+    { name: 'profile', label: 'Profil', type: 'select', value: user?.profile || 'student', options: [['student', 'Étudiant'], ['teacher', 'Enseignant']] },
+    ...(!user ? [{ name: 'password', label: 'Mot de passe temporaire', type: 'password', minLength: 10, maxLength: 128, required: true }] : []),
+  ], async (values) => {
+    const editing = Boolean(user);
+    await api(editing ? `/api/admin/users/${encodeURIComponent(user.id)}` : '/api/admin/users', {
+      method: editing ? 'PUT' : 'POST', body: JSON.stringify(values),
+    });
+    adminDialog.close();
+    showAdminMessage(editing ? 'Compte modifié.' : 'Compte créé avec le rôle membre.', 'success');
+    await loadAdminData();
+  });
+}
+
+function openReservationDialog(reservation = null) {
+  const members = adminUsers.filter((user) => user.role === 'member');
+  openAdminDialog(reservation ? 'Modifier la réservation' : 'Créer une réservation', [
+    { name: 'userId', label: 'Membre', type: 'select', value: reservation?.userId || '', required: true, options: members.map((user) => [user.id, `${user.name} · ${user.email}`]) },
+    { name: 'documentId', label: 'Livre', type: 'select', value: reservation?.documentId || '', required: true, options: adminBooks.map((book) => [book.id, `${book.title} · ${book.author}`]) },
+    ...(reservation ? [{ name: 'active', label: 'Réservation active', type: 'checkbox', value: reservation.active }] : []),
+  ], async (values) => {
+    const editing = Boolean(reservation);
+    await api(editing ? `/api/admin/reservations/${encodeURIComponent(reservation.id)}` : '/api/admin/reservations', {
+      method: editing ? 'PUT' : 'POST', body: JSON.stringify({
+        userId: values.userId, documentId: values.documentId, ...(editing ? { active: Boolean(values.active) } : {}),
+      }),
+    });
+    adminDialog.close();
+    showAdminMessage(editing ? 'Réservation modifiée.' : 'Réservation créée.', 'success');
+    await loadAdminData();
+  });
+}
+
+function openAdminDialog(title, fields, onSubmit) {
+  document.querySelector('#admin-dialog-title').textContent = title;
+  document.querySelector('#admin-dialog-error').textContent = '';
+  adminDialogFields.replaceChildren(...fields.map(makeDialogField));
+  adminDialogForm.onsubmit = async (event) => {
+    event.preventDefault();
+    const submit = adminDialogForm.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    const values = Object.fromEntries(new FormData(adminDialogForm).entries());
+    for (const field of fields) if (field.type === 'checkbox') values[field.name] = Boolean(values[field.name]);
+    try { await onSubmit(values); }
+    catch (error) { document.querySelector('#admin-dialog-error').textContent = error.message; }
+    finally { submit.disabled = false; }
+  };
+  adminDialog.showModal();
+}
+
+function makeDialogField(field) {
+  const wrapper = document.createElement('label');
+  wrapper.className = field.type === 'checkbox' ? 'dialog-checkbox' : 'dialog-field';
+  const caption = document.createElement('span');
+  caption.textContent = field.label;
+  if (field.type === 'checkbox') {
+    const input = document.createElement('input');
+    input.type = 'checkbox'; input.name = field.name; input.checked = Boolean(field.value);
+    wrapper.append(input, caption);
+    return wrapper;
+  }
+  let input;
+  if (field.type === 'select') {
+    input = document.createElement('select');
+    for (const [value, label] of field.options || []) input.add(new Option(label, value));
+  } else if (field.type === 'textarea') input = document.createElement('textarea');
+  else input = document.createElement('input');
+  input.name = field.name;
+  if (field.type !== 'select' && field.type !== 'textarea') input.type = field.type || 'text';
+  if (field.value !== undefined) input.value = String(field.value);
+  for (const attribute of ['minLength', 'maxLength', 'min', 'max']) {
+    if (field[attribute] !== undefined) input.setAttribute(attribute.toLowerCase(), String(field[attribute]));
+  }
+  input.required = Boolean(field.required);
+  wrapper.append(caption, input);
+  return wrapper;
+}
+
+async function changeUserRole(user) {
+  const role = user.role === 'admin' ? 'member' : 'admin';
+  try {
+    await api(`/api/admin/users/${encodeURIComponent(user.id)}/role`, { method: 'PATCH', body: JSON.stringify({ role }) });
+    showAdminMessage(role === 'admin' ? 'Rôle administrateur attribué.' : 'Rôle administrateur retiré.', 'success');
+    await loadAdminData();
+  } catch (error) { showAdminMessage(error.message); }
+}
+
+async function deleteAdminBook(book) {
+  if (!window.confirm(`Supprimer « ${book.title} » du catalogue ?`)) return;
+  try {
+    await api(`/api/admin/books/${encodeURIComponent(book.id)}`, { method: 'DELETE' });
+    showAdminMessage('Livre supprimé.', 'success'); await loadAdminData();
+  } catch (error) { showAdminMessage(error.message); }
+}
+
+async function deleteAdminUser(user) {
+  if (!window.confirm(`Supprimer le compte de ${user.name} et ses réservations ?`)) return;
+  try {
+    await api(`/api/admin/users/${encodeURIComponent(user.id)}`, { method: 'DELETE' });
+    showAdminMessage('Compte et réservations supprimés.', 'success'); await loadAdminData();
+  } catch (error) { showAdminMessage(error.message); }
+}
+
+async function deleteAdminReservation(reservation) {
+  if (!window.confirm('Supprimer définitivement cette réservation ?')) return;
+  try {
+    await api(`/api/admin/reservations/${encodeURIComponent(reservation.id)}`, { method: 'DELETE' });
+    showAdminMessage('Réservation supprimée.', 'success'); await loadAdminData();
+  } catch (error) { showAdminMessage(error.message); }
+}
+
+function showAdminMessage(text, kind = 'error') {
+  adminMessage.textContent = text;
+  adminMessage.className = `notice ${kind}`;
+  adminMessage.hidden = !text;
 }
 
 function makeEmptyState(title, subtitle = '') {
@@ -475,6 +678,15 @@ document.querySelector('#book-sort').addEventListener('change', resetCatalogPage
 document.querySelector('#hide-reserved').addEventListener('change', resetCatalogPage);
 document.querySelector('#page-previous').addEventListener('click', () => goToPage(currentPage - 1));
 document.querySelector('#page-next').addEventListener('click', () => goToPage(currentPage + 1));
+document.querySelectorAll('.admin-tab').forEach((tab) => tab.addEventListener('click', () => {
+  document.querySelectorAll('.admin-tab').forEach((button) => button.classList.toggle('active', button === tab));
+  document.querySelectorAll('.admin-tab-panel').forEach((panel) => { panel.hidden = panel.id !== `admin-${tab.dataset.adminTab}-panel`; });
+}));
+document.querySelector('#admin-add-book').addEventListener('click', () => openBookDialog());
+document.querySelector('#admin-add-user').addEventListener('click', () => openUserDialog());
+document.querySelector('#admin-add-reservation').addEventListener('click', () => openReservationDialog());
+document.querySelector('#admin-dialog-close').addEventListener('click', () => adminDialog.close());
+document.querySelector('#admin-dialog-cancel').addEventListener('click', () => adminDialog.close());
 
 requestAnimationFrame(() => authView.classList.add('entering'));
 

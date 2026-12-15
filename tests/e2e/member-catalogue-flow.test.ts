@@ -4,6 +4,7 @@ import { after, before, describe, it } from 'node:test';
 import type { Server } from 'node:http';
 import { createApp } from '../../src/presentation/http/app';
 import { seedBooks } from '../../src/infrastructure/persistence/seedBooks';
+import { createBootstrapAdmin } from '../../src/presentation/http/routes/auth';
 import { createMongoTestContext } from '../support/mongoTestDatabase';
 
 const context = createMongoTestContext();
@@ -27,6 +28,9 @@ describe('parcours HTTP membre', () => {
   before(async () => {
     await context.initialize();
     await context.books.seedIfEmpty(seedBooks);
+    await createBootstrapAdmin(context.auth, {
+      email: 'admin-e2e@example.test', password: 'secret-admin-e2e-2026', name: 'Admin de test',
+    });
     server = app.listen(0);
     await once(server, 'listening');
     const address = server.address();
@@ -93,5 +97,72 @@ describe('parcours HTTP membre', () => {
     });
     assert.equal(login.status, 200);
     assert.equal((await login.json() as { user: { role: string } }).user.role, 'member');
+  });
+
+  it('réalise le CRUD admin complet des livres, comptes et réservations', async () => {
+    const login = await callApi('/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin-e2e@example.test', password: 'secret-admin-e2e-2026' }),
+    });
+    assert.equal(login.status, 200);
+    const adminCookie = sessionCookie(login);
+
+    const firstBook = {
+      title: 'Test administration unique', author: 'Auteur test', category: 'Essai', year: 2024,
+      description: 'Livre de test.',
+    };
+    const createdBook = await callApi('/api/admin/books', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(firstBook),
+    }, adminCookie);
+    assert.equal(createdBook.status, 201);
+    const bookId = (await createdBook.json() as { book: { id: string } }).book.id;
+    const duplicateBook = await callApi('/api/admin/books', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...firstBook, title: ' test administration unique ' }),
+    }, adminCookie);
+    assert.equal(duplicateBook.status, 409);
+
+    const secondBookResponse = await callApi('/api/admin/books', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...firstBook, title: 'Test administration second livre' }),
+    }, adminCookie);
+    const secondBookId = (await secondBookResponse.json() as { book: { id: string } }).book.id;
+    const updateBook = await callApi(`/api/admin/books/${bookId}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...firstBook, title: 'Test administration modifié' }),
+    }, adminCookie);
+    assert.equal(updateBook.status, 200);
+
+    const createdUser = await callApi('/api/admin/users', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Compte admin CRUD', email: 'crud-member@example.test', profile: 'student', password: 'secret-member-crud', role: 'admin' }),
+    }, adminCookie);
+    assert.equal(createdUser.status, 201);
+    const member = (await createdUser.json() as { user: { id: string; role: string } }).user;
+    assert.equal(member.role, 'member');
+    const updateUser = await callApi(`/api/admin/users/${member.id}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Compte modifié', email: 'crud-member@example.test', profile: 'teacher' }),
+    }, adminCookie);
+    assert.equal(updateUser.status, 200);
+    assert.equal((await updateUser.json() as { user: { profile: string } }).user.profile, 'teacher');
+
+    const createdReservation = await callApi('/api/admin/reservations', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: member.id, documentId: bookId }),
+    }, adminCookie);
+    assert.equal(createdReservation.status, 201);
+    const reservationId = (await createdReservation.json() as { reservation: { id: string } }).reservation.id;
+    assert.equal((await callApi(`/api/admin/books/${bookId}`, { method: 'DELETE' }, adminCookie)).status, 409);
+
+    const updatedReservation = await callApi(`/api/admin/reservations/${reservationId}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: member.id, documentId: secondBookId, active: true }),
+    }, adminCookie);
+    assert.equal(updatedReservation.status, 200);
+    assert.equal((await callApi(`/api/admin/reservations/${reservationId}`, { method: 'DELETE' }, adminCookie)).status, 204);
+    assert.equal((await callApi(`/api/admin/users/${member.id}`, { method: 'DELETE' }, adminCookie)).status, 204);
+    assert.equal((await callApi(`/api/admin/books/${bookId}`, { method: 'DELETE' }, adminCookie)).status, 204);
+    assert.equal((await callApi(`/api/admin/books/${secondBookId}`, { method: 'DELETE' }, adminCookie)).status, 204);
   });
 });

@@ -27,6 +27,36 @@ export class JsonReservationRepository implements ReservationRepository {
     );
   }
 
+  listAll(): Promise<Reservation[]> {
+    return this.database.transaction((state) => state.reservations.map((item) => ({ ...item })));
+  }
+
+  isDocumentReservedExcept(documentId: string, reservationId: string): Promise<boolean> {
+    return this.database.transaction((state) => state.reservations.some(
+      (item) => item.id !== reservationId && item.documentId === documentId && item.active,
+    ));
+  }
+
+  delete(id: string): Promise<boolean> {
+    return this.database.transaction((state) => {
+      const next = state.reservations.filter((item) => item.id !== id);
+      if (next.length === state.reservations.length) return false;
+      state.reservations = next;
+      this.database.markDirty();
+      return true;
+    });
+  }
+
+  deleteByUser(userId: string): Promise<void> {
+    return this.database.transaction((state) => {
+      const next = state.reservations.filter((item) => item.userId !== userId);
+      if (next.length !== state.reservations.length) {
+        state.reservations = next;
+        this.database.markDirty();
+      }
+    });
+  }
+
   save(reservation: Reservation): Promise<void> {
     return this.database.transaction((state) => {
       const index = state.reservations.findIndex((item) => item.id === reservation.id);
