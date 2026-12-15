@@ -1,4 +1,5 @@
 import express, { type ErrorRequestHandler } from 'express';
+import path from 'node:path';
 import type { OrderRepository } from '../../application/orders/OrderRepository';
 import type { ReservationRepository } from '../../application/reservations/ReservationRepository';
 import { healthRouter } from './routes/health';
@@ -9,22 +10,11 @@ export function createApp(reservations: ReservationRepository, orders: OrderRepo
   const app = express();
 
   app.disable('x-powered-by');
+  app.use(express.static(path.resolve(__dirname, '../../../public')));
   app.use(express.json());
   app.use('/api/health', healthRouter);
   app.use('/api/reservations', createReservationsRouter(reservations));
   app.use('/api/orders', createOrdersRouter(orders));
-
-  app.get('/', (_request, response) => {
-    response.json({
-      name: 'API des exercices Clean Architecture',
-      status: 'ok',
-      routes: {
-        health: 'GET /api/health',
-        reservations: '/api/reservations',
-        orders: '/api/orders',
-      },
-    });
-  });
 
   app.use((_request, response) => {
     response.status(404).json({ error: 'Route introuvable.' });

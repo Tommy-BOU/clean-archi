@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Le serveur écoute sur `http://localhost:3000`. Ouvrez la racine `http://localhost:3000/` pour voir les routes disponibles, ou `http://localhost:3000/api/health` pour vérifier l'état du serveur. Le dossier `data` et le fichier JSON vide sont créés au démarrage, dans le dossier du projet. Le chemin absolu s'affiche dans la console du serveur. Vous pouvez choisir le port et le fichier de données dans `.env` :
+Le serveur écoute sur `http://localhost:3000`. Ouvrez `http://localhost:3000/` pour utiliser le formulaire de réservation, ou `http://localhost:3000/api/health` pour vérifier l'état du serveur. Le dossier `data` et le fichier JSON vide sont créés au démarrage, dans le dossier du projet. Le chemin absolu s'affiche dans la console du serveur. Vous pouvez choisir le port et le fichier de données dans `.env` :
 
 ```dotenv
 PORT=3000
@@ -61,6 +61,7 @@ Le total est calculé par le domaine et renvoyé en centimes (`totalCents`). Il 
 - `src/application` : cas d'usage et contrats des dépôts.
 - `src/infrastructure/persistence` : adapter de persistance JSON.
 - `src/presentation/http` : routes et réponses REST.
+- `public` : interface HTML/CSS/JavaScript sans framework.
 
 Le dépôt JSON conserve les deux modules dans le même fichier et écrit les changements de façon atomique. Supprimez `data/mediatheque.json` pour repartir d'un état vide.
 

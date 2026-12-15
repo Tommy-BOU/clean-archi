@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f5">
+    <title>Réservations · Médiathèque</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Accueil médiathèque">
+          <span class="brand-mark" aria-hidden="true">m</span>
+          <span>Médiathèque</span>
+        </a>
+        <span class="api-status"><span class="status-dot"></span> Service disponible</span>
+      </header>
+
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">PORTAIL DU RÉSEAU</p>
+        <h1 id="page-title">Vos réservations,<br><span>en toute simplicité.</span></h1>
+        <p class="intro-copy">Réservez un document dans l'une des médiathèques du réseau, puis retirez-le près de chez vous.</p>
+      </section>
+
+      <section class="workspace" aria-label="Gestion des réservations">
+        <div class="card reservation-card">
+          <div class="card-heading">
+            <div>
+              <p class="eyebrow">NOUVELLE DEMANDE</p>
+              <h2>Réserver un document</h2>
+            </div>
+            <span class="step-mark" aria-hidden="true">01</span>
+          </div>
+
+          <form id="reservation-form">
+            <label for="user-id">Identifiant usager</label>
+            <input id="user-id" name="userId" type="text" value="U1" autocomplete="off" required>
+
+            <label for="profile">Votre profil</label>
+            <select id="profile" name="profile">
+              <option value="student">Étudiant · 5 réservations maximum</option>
+              <option value="teacher">Enseignant · 10 réservations maximum</option>
+            </select>
+
+            <label for="document-id">Identifiant du document</label>
+            <input id="document-id" name="documentId" type="text" placeholder="Ex. D9" autocomplete="off" required>
+
+            <div class="quota-row">
+              <span>Réservations actives</span>
+              <strong id="quota-count">—</strong>
+            </div>
+
+            <button id="submit-button" class="primary-button" type="submit">
+              <span>Confirmer la réservation</span><span aria-hidden="true">↗</span>
+            </button>
+            <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+
+        <div class="card list-card">
+          <div class="card-heading list-heading">
+            <div>
+              <p class="eyebrow">ESPACE PERSONNEL</p>
+              <h2>Vos documents</h2>
+            </div>
+            <span id="reservation-total" class="count-badge">0</span>
+          </div>
+          <div id="reservation-list" class="reservation-list" aria-live="polite">
+            <div class="loading-state">Chargement des réservations…</div>
+          </div>
+          <p class="list-footnote">Une réservation annulée n'est plus comptée dans votre quota.</p>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>Portail de réservation des médiathèques</span>
+        <a href="/api/health">État de l'API <span aria-hidden="true">↗</span></a>
+      </footer>
+    </main>
+  </body>
+</html>
