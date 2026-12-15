@@ -2,7 +2,7 @@
 
 ## Projet
 
-Portail de médiathèque avec API REST Node.js/TypeScript et interface HTML/CSS/JavaScript sans framework. Les exercices couvrent les réservations et les commandes.
+Backoffice pour un réseau de médiathèques avec API REST Node.js/TypeScript et interface HTML/CSS/JavaScript sans framework. Les exercices couvrent aussi les commandes.
 
 ## Commandes
 
@@ -41,17 +41,20 @@ Garder les règles métier dans Domain, les coordonner dans Application, et lais
 
 - `GET /` : interface de connexion, inscription, catalogue et réservations.
 - `/api/auth` : inscription, connexion, déconnexion et compte courant.
-- `GET /api/books` : catalogue ; connexion requise.
-- `/api/reservations` : réservation par titre, consultation personnelle et annulation ; connexion requise.
-- `/api/admin` : gestion de comptes et de rôles ; admin requis.
+- `GET /api/libraries` et `GET /api/books?libraryId=...` : réseau et catalogue avec stock local ; connexion requise.
+- `/api/reservations` : réservation par titre et médiathèque, consultation personnelle et annulation ; membre connecté requis.
+- `/api/loans` : consultation des emprunts du membre ; aucun retour par le membre.
+- `/api/admin/inventory` : gestion des stocks par médiathèque ; admin requis.
+- `/api/admin/loans` : remise physique, liste des emprunts, validation du retour et liste des retards ; admin requis.
+- `/api/admin` : gestion des livres, comptes, réservations et rôles ; admin requis.
 - `/api/orders` : exercices de création, consultation et transition d'état des commandes.
 
 ## Données et front
 
-Les données MongoDB actives sont réparties entre `books`, `users`, `sessions`, `reservations` et `orders`. La migration JSON n'est lancée que pour une base vide et conserve le fichier source. Ne pas ajouter de données personnelles, mots de passe ou secrets au dépôt. Des index garantissent l'unicité d'un compte par e-mail et d'une réservation active par livre.
+Les données MongoDB actives sont réparties entre `books`, `users`, `sessions`, `reservations`, `orders`, `libraries`, `inventory` et `loans`. La migration JSON n'est lancée que pour une base vide et conserve le fichier source. Ne pas ajouter de données personnelles, mots de passe ou secrets au dépôt. Les disponibilités sont calculées par médiathèque à partir des exemplaires, réservations actives et emprunts actifs. Une réservation en attente ne peut être retirée que par son bénéficiaire ; un admin seul valide le retour. Les emprunts ont une échéance de 21 jours et les emprunts actifs échus sont signalés aux admins.
 
 Les couvertures Open Library sont des URLs distantes stockées dans les livres. Garder une photo Unsplash de repli dans le front en cas de couverture absente ou inaccessible.
 
 Garder le front en JavaScript natif, appeler l'API sur la même origine et insérer les données utilisateur dans le DOM avec des propriétés textuelles plutôt qu'avec `innerHTML`.
 
-La console admin n'affiche pas l'espace personnel de réservation. Elle utilise `/api/admin/books`, `/api/admin/users` et `/api/admin/reservations` pour leur CRUD. La création d'un compte dans l'admin le laisse toujours au rôle `member`; seul le endpoint de rôle admin peut attribuer le privilège. Les tests unitaires sont dans `tests/unit` et doivent précéder les changements des règles métier.
+La console admin n'affiche pas les vues personnelles du membre. Elle utilise `/api/admin/books`, `/api/admin/users`, `/api/admin/reservations`, `/api/admin/inventory` et `/api/admin/loans`. La création d'un compte dans l'admin le laisse toujours au rôle `member`; seul le endpoint de rôle admin peut attribuer le privilège. Les tests unitaires sont dans `tests/unit` et doivent précéder les changements des règles métier.

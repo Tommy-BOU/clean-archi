@@ -1,5 +1,6 @@
 import type { AuthRepository } from '../auth/AuthRepository';
 import type { ReservationRepository } from '../reservations/ReservationRepository';
+import type { LoanRepository } from '../loans/LoanRepository';
 import type { StoredUser } from '../../domain/users/User';
 import { publicUser, type User } from '../../domain/users/User';
 
@@ -9,6 +10,7 @@ export class AdminUserService {
   constructor(
     private readonly users: Pick<AuthRepository, 'listUsers' | 'findById' | 'findByEmail' | 'createUser' | 'updateUser' | 'deleteUser'>,
     private readonly reservations: Pick<ReservationRepository, 'deleteByUser'>,
+    private readonly loans: Pick<LoanRepository, 'findByUser'>,
   ) {}
 
   async list(): Promise<User[]> { return (await this.users.listUsers()).map(publicUser); }
@@ -24,7 +26,10 @@ export class AdminUserService {
     const clean = { ...changes, name: changes.name.trim(), email: changes.email.trim().toLowerCase() };
     return this.users.updateUser(id, clean);
   }
-  async delete(id: string): Promise<'deleted' | 'not-found' | 'last-admin'> {
+  async delete(id: string): Promise<'deleted' | 'not-found' | 'last-admin' | 'active-loans'> {
+    const user = await this.users.findById(id);
+    if (!user) return 'not-found';
+    if ((await this.loans.findByUser(id)).some((loan) => loan.status === 'active')) return 'active-loans';
     const result = await this.users.deleteUser(id);
     if (result === 'deleted') await this.reservations.deleteByUser(id);
     return result;

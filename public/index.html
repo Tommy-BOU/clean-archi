@@ -11,7 +11,7 @@
   <body>
     <main class="page-shell">
       <header class="topbar">
-        <a class="brand" href="/" aria-label="Accueil médiathèque"><span class="brand-mark" aria-hidden="true">m</span><span>Médiathèque</span></a>
+        <a class="brand" href="/" aria-label="Accueil réseau médiathèques"><span class="brand-mark" aria-hidden="true">m</span><span>Réseau médiathèques</span></a>
         <div id="account-actions" class="account-actions" hidden>
           <span id="account-name"></span>
           <button id="logout-button" class="quiet-button" type="button">Se déconnecter</button>
@@ -84,6 +84,7 @@
           <div class="section-heading">
             <div><p class="eyebrow">À DÉCOUVRIR <span id="catalog-count" class="catalog-count"></span></p><h2 id="catalog-title">Le catalogue</h2></div>
             <div class="catalog-tools">
+              <select id="library-filter" class="catalog-select" aria-label="Choisir une médiathèque"></select>
               <label class="search-box"><span aria-hidden="true">⌕</span><input id="book-search" type="search" placeholder="Titre ou auteur" aria-label="Rechercher un livre"></label>
               <select id="genre-filter" class="catalog-select" aria-label="Filtrer par genre"><option value="">Tous les genres</option></select>
               <select id="book-sort" class="catalog-select" aria-label="Trier les livres"><option value="genre">Trier par genre</option><option value="title">Trier par titre</option></select>
@@ -109,26 +110,47 @@
           <div id="reservations-list" class="reservations-list"><div class="loading-state">Chargement de vos réservations…</div></div>
         </section>
 
+        <section id="member-loans-section" class="reservations-section" aria-labelledby="member-loans-title">
+          <div class="section-heading reservations-heading"><div><p class="eyebrow">VOS EMPRUNTS EN COURS</p><h2 id="member-loans-title">Mes emprunts</h2></div></div>
+          <div id="member-loans-list" class="reservations-list"><div class="loading-state">Chargement de vos emprunts…</div></div>
+        </section>
+
         <section id="admin-panel" class="admin-section" aria-labelledby="admin-title" hidden>
           <div class="section-heading"><div><p class="eyebrow">PILOTAGE DU RÉSEAU</p><h2 id="admin-title">Console d’administration</h2></div><span class="admin-badge">ADMIN</span></div>
           <p class="section-description">Gérez le catalogue, les comptes et les réservations du réseau.</p>
           <div id="admin-message" class="notice" role="status" aria-live="polite" hidden></div>
+          <div id="admin-overdue-alert" class="notice overdue-notice" role="alert" hidden></div>
           <nav class="admin-tabs" aria-label="Rubriques d’administration">
             <button type="button" class="admin-tab active" data-admin-tab="books">Livres</button>
             <button type="button" class="admin-tab" data-admin-tab="users">Utilisateurs</button>
             <button type="button" class="admin-tab" data-admin-tab="reservations">Réservations</button>
+            <button type="button" class="admin-tab" data-admin-tab="inventory">Médiathèques &amp; stocks</button>
+            <button type="button" class="admin-tab" data-admin-tab="loans">Emprunts</button>
           </nav>
           <section id="admin-books-panel" class="admin-tab-panel" aria-labelledby="admin-books-title">
             <div class="admin-panel-heading"><h3 id="admin-books-title">Catalogue</h3><button id="admin-add-book" class="primary-button compact-button" type="button">Ajouter un livre <span aria-hidden="true">＋</span></button></div>
+            <div class="admin-filters"><input class="admin-search" data-admin-search="books" type="search" placeholder="Titre, auteur, genre…" aria-label="Rechercher un livre"><select class="catalog-select" data-admin-sort="books" aria-label="Trier les livres"><option value="title">Titre A à Z</option><option value="title-desc">Titre Z à A</option><option value="author">Auteur</option><option value="year-desc">Année récente</option><option value="genre">Genre</option></select></div>
             <div id="admin-books-list" class="admin-records"><div class="loading-state">Chargement des livres…</div></div>
           </section>
           <section id="admin-users-panel" class="admin-tab-panel" aria-labelledby="admin-users-title" hidden>
             <div class="admin-panel-heading"><h3 id="admin-users-title">Comptes</h3><button id="admin-add-user" class="primary-button compact-button" type="button">Créer un compte <span aria-hidden="true">＋</span></button></div>
+            <div class="admin-filters"><input class="admin-search" data-admin-search="users" type="search" placeholder="Nom ou e-mail…" aria-label="Rechercher un utilisateur"><select class="catalog-select" data-admin-filter="users" aria-label="Filtrer les utilisateurs"><option value="all">Tous les comptes</option><option value="member">Membres</option><option value="admin">Administrateurs</option><option value="student">Étudiants</option><option value="teacher">Enseignants</option></select><select class="catalog-select" data-admin-sort="users" aria-label="Trier les utilisateurs"><option value="name">Nom A à Z</option><option value="name-desc">Nom Z à A</option><option value="email">E-mail</option></select></div>
             <div id="users-list" class="admin-records"><div class="loading-state">Chargement des comptes…</div></div>
           </section>
           <section id="admin-reservations-panel" class="admin-tab-panel" aria-labelledby="admin-reservations-title" hidden>
             <div class="admin-panel-heading"><h3 id="admin-reservations-title">Réservations</h3><button id="admin-add-reservation" class="primary-button compact-button" type="button">Créer une réservation <span aria-hidden="true">＋</span></button></div>
+            <div class="admin-filters"><input class="admin-search" data-admin-search="reservations" type="search" placeholder="Livre, membre, médiathèque…" aria-label="Rechercher une réservation"><label class="admin-check-filter"><input type="checkbox" data-admin-filter="reservation-active" checked> Réservations actives</label><select class="catalog-select" data-admin-sort="reservations" aria-label="Trier les réservations"><option value="date-desc">Plus récentes</option><option value="date-asc">Plus anciennes</option><option value="book">Livre</option><option value="member">Membre</option></select></div>
             <div id="admin-reservations-list" class="admin-records"><div class="loading-state">Chargement des réservations…</div></div>
+          </section>
+          <section id="admin-inventory-panel" class="admin-tab-panel" aria-labelledby="admin-inventory-title" hidden>
+            <div class="admin-panel-heading"><div><h3 id="admin-inventory-title">Disponibilité par médiathèque</h3><span class="admin-panel-hint">Les exemplaires empruntés ou réservés restent comptabilisés.</span></div><select id="admin-library-filter" class="catalog-select" aria-label="Médiathèque à gérer"></select></div>
+            <div class="admin-filters"><input class="admin-search" data-admin-search="inventory" type="search" placeholder="Titre ou auteur…" aria-label="Rechercher un stock"><select class="catalog-select" data-admin-sort="inventory" aria-label="Trier les stocks"><option value="title">Titre A à Z</option><option value="available-desc">Disponibilité décroissante</option><option value="available-asc">Disponibilité croissante</option><option value="total-desc">Stock total décroissant</option></select><select class="catalog-select" data-admin-filter="inventory" aria-label="Filtrer la disponibilité"><option value="all">Tous les livres</option><option value="available">Disponibles</option><option value="unavailable">Indisponibles</option></select></div>
+            <div id="admin-inventory-list" class="admin-records"><div class="loading-state">Chargement des stocks…</div></div>
+          </section>
+          <section id="admin-loans-panel" class="admin-tab-panel" aria-labelledby="admin-loans-title" hidden>
+            <div class="admin-panel-heading"><h3 id="admin-loans-title">Emprunts en cours et retours</h3><button id="admin-add-loan" class="primary-button compact-button" type="button">Valider un emprunt <span aria-hidden="true">＋</span></button></div>
+            <div class="admin-filters"><input class="admin-search" data-admin-search="loans" type="search" placeholder="Livre, membre, médiathèque…" aria-label="Rechercher un emprunt"><select class="catalog-select" data-admin-filter="loans" aria-label="Filtrer les emprunts"><option value="all">Tous les emprunts</option><option value="active">En cours</option><option value="returned">Rendus</option><option value="overdue">En retard</option></select><select class="catalog-select" data-admin-sort="loans" aria-label="Trier les emprunts"><option value="due-asc">Échéance proche</option><option value="due-desc">Échéance lointaine</option><option value="book">Livre</option><option value="member">Membre</option></select></div>
+            <div id="admin-loans-list" class="admin-records"><div class="loading-state">Chargement des emprunts…</div></div>
           </section>
         </section>
 

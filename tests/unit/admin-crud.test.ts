@@ -15,7 +15,7 @@ const user = (id: string, role: 'member' | 'admin' = 'member'): StoredUser => ({
   createdAt: new Date().toISOString(), passwordSalt: 'sel', passwordHash: 'empreinte',
 });
 const reservation = (id: string, userId: string, documentId: string, active = true): Reservation => ({
-  id, userId, documentId, profile: 'student', active, createdAt: new Date().toISOString(),
+  id, userId, documentId, libraryId: 'lib-01', profile: 'student', active, createdAt: new Date().toISOString(),
 });
 
 describe('CRUD des livres par un administrateur', () => {
@@ -44,7 +44,7 @@ describe('CRUD des livres par un administrateur', () => {
 describe('CRUD des comptes par un administrateur', () => {
   it('crée les comptes comme membres et protège le rôle admin lors des modifications', async () => {
     const repository = new MemoryAuthRepository();
-    const service = new AdminUserService(repository, new MemoryReservations());
+    const service = new AdminUserService(repository, new MemoryReservations(), new MemoryLoans());
     const newUser = { ...user('u1'), role: 'admin' as const };
     assert.equal(await service.create(newUser), 'created');
     assert.equal((await service.get('u1'))?.role, 'member');
@@ -60,7 +60,7 @@ describe('CRUD des comptes par un administrateur', () => {
     const reservations = new MemoryReservations();
     reservations.items.push(reservation('r1', 'member', 'b1'));
     repository.sessionsByUser.set('member', 1);
-    const service = new AdminUserService(repository, reservations);
+    const service = new AdminUserService(repository, reservations, new MemoryLoans());
     assert.equal(await service.delete('admin'), 'last-admin');
     assert.equal(await service.delete('member'), 'deleted');
     assert.equal(await service.get('member'), null);
@@ -74,12 +74,12 @@ describe('CRUD des réservations par un administrateur', () => {
     const users = new MemoryAuthRepository([user('u1')]);
     const books = new MemoryBookRepository([book('b1'), book('b2')]);
     const reservations = new MemoryReservations();
-    const service = new AdminReservationService(users, books, reservations);
+    const service = new AdminReservationService(users, books, reservations, new MemoryInventory(), new MemoryLoans());
 
-    const created = await service.create({ userId: 'u1', documentId: 'b1' });
+    const created = await service.create({ userId: 'u1', documentId: 'b1', libraryId: 'lib-01' });
     assert.equal(created.result, 'created');
     if (created.result !== 'created') return;
-    const updated = await service.update(created.reservation.id, { userId: 'u1', documentId: 'b2', active: true });
+    const updated = await service.update(created.reservation.id, { userId: 'u1', documentId: 'b2', libraryId: 'lib-01', active: true });
     assert.equal(updated.result, 'updated');
     if (updated.result !== 'updated') return;
     assert.equal(updated.reservation.documentId, 'b2');
@@ -91,9 +91,9 @@ describe('CRUD des réservations par un administrateur', () => {
     const users = new MemoryAuthRepository([user('u1'), user('u2')]);
     const books = new MemoryBookRepository([book('b1')]);
     const reservations = new MemoryReservations([reservation('r1', 'u1', 'b1')]);
-    const service = new AdminReservationService(users, books, reservations);
-    assert.equal((await service.create({ userId: 'u2', documentId: 'b1' })).result, 'unavailable');
-    assert.equal((await service.create({ userId: 'missing', documentId: 'b1' })).result, 'user-not-found');
+    const service = new AdminReservationService(users, books, reservations, new MemoryInventory(), new MemoryLoans());
+    assert.equal((await service.create({ userId: 'u2', documentId: 'b1', libraryId: 'lib-01' })).result, 'unavailable');
+    assert.equal((await service.create({ userId: 'missing', documentId: 'b1', libraryId: 'lib-01' })).result, 'user-not-found');
   });
 });
 
@@ -148,6 +148,9 @@ class MemoryReservations {
     return this.items.some((item) => item.id !== reservationId && item.active && item.documentId === documentId);
   }
   async listAll(): Promise<Reservation[]> { return [...this.items]; }
+  async listActiveAtLibrary(libraryId: string): Promise<Reservation[]> {
+    return this.items.filter((item) => item.libraryId === libraryId && item.active);
+  }
   async withUserLock<T>(_userId: string, operation: () => Promise<T>): Promise<T> { return operation(); }
   async countActive(userId: string): Promise<number> { return this.items.filter((item) => item.active && item.userId === userId).length; }
   async findById(id: string): Promise<Reservation | null> { return this.items.find((item) => item.id === id) ?? null; }
@@ -161,4 +164,16 @@ class MemoryReservations {
     const before = this.items.length; this.items = this.items.filter((item) => item.id !== id); return this.items.length < before;
   }
   async deleteByUser(userId: string): Promise<void> { this.items = this.items.filter((item) => item.userId !== userId); }
+}
+
+class MemoryInventory {
+  async withBookLock<T>(_libraryId: string, _documentId: string, operation: () => Promise<T>): Promise<T> { return operation(); }
+  async findLibrary(id: string) { return id === 'lib-01' ? { id, name: 'Centrale', city: 'Paris', address: 'Adresse' } : null; }
+  async getStock(libraryId: string, documentId: string) {
+    return libraryId === 'lib-01' ? { id: `${libraryId}:${documentId}`, libraryId, documentId, totalCopies: 1 } : null;
+  }
+}
+class MemoryLoans {
+  async listActiveAtLibrary(_libraryId: string) { return []; }
+  async findByUser(_userId: string) { return []; }
 }

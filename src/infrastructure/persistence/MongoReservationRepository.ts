@@ -31,6 +31,9 @@ export class MongoReservationRepository implements ReservationRepository {
   async listAll(): Promise<Reservation[]> {
     return (await this.database.reservations.find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).toArray()) as Reservation[];
   }
+  async listActiveAtLibrary(libraryId: string): Promise<Reservation[]> {
+    return (await this.database.reservations.find({ libraryId, active: true }, { projection: { _id: 0 } }).toArray()) as Reservation[];
+  }
   async isDocumentReservedExcept(documentId: string, reservationId: string): Promise<boolean> {
     return (await this.database.reservations.countDocuments(
       { documentId, active: true, id: { $ne: reservationId } }, { limit: 1 },

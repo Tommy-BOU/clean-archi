@@ -5,14 +5,17 @@ export interface Reservation {
   id: string;
   userId: string;
   documentId: string;
+  libraryId: string;
   profile: UserProfile;
   active: boolean;
   createdAt: string;
+  loanId?: string;
 }
 
 export function createReservation(input: {
   userId: string;
   documentId: string;
+  libraryId: string;
   profile: UserProfile;
 }): Reservation {
   return {

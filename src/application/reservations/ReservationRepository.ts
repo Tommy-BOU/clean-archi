@@ -13,6 +13,7 @@ export interface ReservationRepository {
   isDocumentReserved(documentId: string): Promise<boolean>;
   listActiveDocumentIds(): Promise<string[]>;
   listAll(): Promise<Reservation[]>;
+  listActiveAtLibrary(libraryId: string): Promise<Reservation[]>;
   isDocumentReservedExcept(documentId: string, reservationId: string): Promise<boolean>;
   save(reservation: Reservation): Promise<void>;
   delete(id: string): Promise<boolean>;

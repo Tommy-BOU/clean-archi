@@ -31,6 +31,11 @@ export class JsonReservationRepository implements ReservationRepository {
     return this.database.transaction((state) => state.reservations.map((item) => ({ ...item })));
   }
 
+  listActiveAtLibrary(libraryId: string): Promise<Reservation[]> {
+    return this.database.transaction((state) => state.reservations
+      .filter((item) => item.libraryId === libraryId && item.active).map((item) => ({ ...item })));
+  }
+
   isDocumentReservedExcept(documentId: string, reservationId: string): Promise<boolean> {
     return this.database.transaction((state) => state.reservations.some(
       (item) => item.id !== reservationId && item.documentId === documentId && item.active,

@@ -5,12 +5,17 @@ import type { Order } from '../../domain/orders/Order';
 import type { Reservation } from '../../domain/reservations/Reservation';
 import type { UserSession } from '../../domain/users/Session';
 import type { StoredUser } from '../../domain/users/User';
+import type { Library, LibraryStock } from '../../domain/libraries/Library';
+import type { Loan } from '../../domain/loans/Loan';
 
 export interface BookDocument extends Book, Document {}
 export interface UserDocument extends StoredUser, Document {}
 export interface SessionDocument extends UserSession, Document {}
 export interface ReservationDocument extends Reservation, Document {}
 export interface OrderDocument extends Order, Document {}
+export interface LibraryDocument extends Library, Document {}
+export interface InventoryDocument extends LibraryStock, Document {}
+export interface LoanDocument extends Loan, Document {}
 
 interface LegacyJsonData {
   books?: Book[];
@@ -18,6 +23,9 @@ interface LegacyJsonData {
   sessions?: UserSession[];
   reservations?: Reservation[];
   orders?: Order[];
+  libraries?: Library[];
+  inventory?: LibraryStock[];
+  loans?: Loan[];
 }
 
 export class MongoDatabase {
@@ -34,6 +42,10 @@ export class MongoDatabase {
   async initialize(): Promise<void> {
     await this.client.connect();
     this.database = this.client.db(this.databaseName);
+    try { await this.reservations.dropIndex('documentId_1'); }
+    catch (error) {
+      if (!(typeof error === 'object' && error !== null && 'code' in error && (error.code === 27 || error.code === 26))) throw error;
+    }
     const booksMissingKey = await this.books.find({ normalizedTitle: { $exists: false } }).project({ id: 1, title: 1 }).toArray();
     await Promise.all(booksMissingKey.map((book) => this.books.updateOne(
       { id: book.id }, { $set: { normalizedTitle: normalizeTitle(book.title) } },
@@ -45,12 +57,14 @@ export class MongoDatabase {
       this.users.createIndex({ email: 1 }, { unique: true }),
       this.sessions.createIndex({ tokenHash: 1 }, { unique: true }),
       this.reservations.createIndex({ id: 1 }, { unique: true }),
-      this.reservations.createIndex(
-        { documentId: 1 },
-        { unique: true, partialFilterExpression: { active: true } },
-      ),
+      this.reservations.createIndex({ libraryId: 1, documentId: 1, active: 1 }),
       this.reservations.createIndex({ userId: 1, active: 1 }),
       this.orders.createIndex({ id: 1 }, { unique: true }),
+      this.libraries.createIndex({ id: 1 }, { unique: true }),
+      this.inventory.createIndex({ libraryId: 1, documentId: 1 }, { unique: true }),
+      this.loans.createIndex({ id: 1 }, { unique: true }),
+      this.loans.createIndex({ libraryId: 1, documentId: 1, status: 1 }),
+      this.loans.createIndex({ status: 1, dueAt: 1 }),
     ]);
   }
 
@@ -59,6 +73,9 @@ export class MongoDatabase {
   get sessions(): Collection<SessionDocument> { return this.collection<SessionDocument>('sessions'); }
   get reservations(): Collection<ReservationDocument> { return this.collection<ReservationDocument>('reservations'); }
   get orders(): Collection<OrderDocument> { return this.collection<OrderDocument>('orders'); }
+  get libraries(): Collection<LibraryDocument> { return this.collection<LibraryDocument>('libraries'); }
+  get inventory(): Collection<InventoryDocument> { return this.collection<InventoryDocument>('inventory'); }
+  get loans(): Collection<LoanDocument> { return this.collection<LoanDocument>('loans'); }
 
   async migrateJsonFile(filePath: string): Promise<number> {
     let text: string;
@@ -73,7 +90,7 @@ export class MongoDatabase {
     let migration = await marker.findOne({ _id: 'legacy-json-import' });
     if (migration?.status === 'complete') return 0;
     if (!migration) {
-      const collections = [this.books, this.users, this.sessions, this.reservations, this.orders];
+      const collections = [this.books, this.users, this.sessions, this.reservations, this.orders, this.libraries, this.inventory, this.loans];
       const counts = await Promise.all(collections.map((collection) => collection.countDocuments()));
       if (counts.some((count) => count > 0)) return 0;
       try { await marker.insertOne({ _id: 'legacy-json-import', status: 'in-progress' }); }
@@ -84,13 +101,10 @@ export class MongoDatabase {
       if (migration?.status === 'complete') return 0;
     }
 
-    const activeBookIds = new Set<string>();
-    const reservations = (data.reservations ?? []).map((item) => {
-      if (!item.active) return item;
-      if (activeBookIds.has(item.documentId)) return { ...item, active: false };
-      activeBookIds.add(item.documentId);
-      return item;
-    });
+    const reservations = (data.reservations ?? []).map((item) => ({
+      ...item,
+      libraryId: item.libraryId || 'lib-01',
+    }));
     const upsertBatch = async <T extends Document>(collection: Collection<T>, key: string, records: T[]) => {
       if (!records.length) return 0;
       await Promise.all(records.map((record) => collection.replaceOne(
@@ -108,6 +122,9 @@ export class MongoDatabase {
     imported += await upsertBatch(this.sessions, 'tokenHash', (data.sessions ?? []) as SessionDocument[]);
     imported += await upsertBatch(this.reservations, 'id', reservations as ReservationDocument[]);
     imported += await upsertBatch(this.orders, 'id', (data.orders ?? []) as OrderDocument[]);
+    imported += await upsertBatch(this.libraries, 'id', (data.libraries ?? []) as LibraryDocument[]);
+    imported += await upsertBatch(this.inventory, 'id', (data.inventory ?? []) as InventoryDocument[]);
+    imported += await upsertBatch(this.loans, 'id', (data.loans ?? []) as LoanDocument[]);
     await marker.updateOne({ _id: 'legacy-json-import' }, { $set: { status: 'complete' } });
     return imported;
   }

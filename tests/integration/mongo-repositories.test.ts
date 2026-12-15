@@ -3,7 +3,6 @@ import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { describe, it, before, after, beforeEach } from 'node:test';
-import { ReservationConflictError } from '../../src/application/reservations/ReservationRepository';
 import type { Reservation } from '../../src/domain/reservations/Reservation';
 import { createMongoTestContext } from '../support/mongoTestDatabase';
 
@@ -40,20 +39,20 @@ describe('dépôts MongoDB', () => {
     assert.equal((await context.books.findById('book-2'))?.title, 'Second titre');
   });
 
-  it('garantit une seule réservation active par livre et permet sa réactivation après annulation', async () => {
+  it('persiste plusieurs réservations par exemplaire disponible et les sépare par médiathèque', async () => {
     const first: Reservation = {
       id: 'reservation-1', userId: 'user-1', documentId: 'book-1', profile: 'student', active: true,
-      createdAt: new Date().toISOString(),
+      libraryId: 'lib-01', createdAt: new Date().toISOString(),
     };
     await context.reservations.save(first);
-    await assert.rejects(
-      context.reservations.save({ ...first, id: 'reservation-2', userId: 'user-2' }),
-      ReservationConflictError,
-    );
-    await context.reservations.save({ ...first, active: false });
     await context.reservations.save({ ...first, id: 'reservation-2', userId: 'user-2' });
+    await context.reservations.save({ ...first, id: 'reservation-3', userId: 'user-3', libraryId: 'lib-02' });
+    assert.equal((await context.reservations.listActiveAtLibrary('lib-01')).length, 2);
+    assert.equal((await context.reservations.listActiveAtLibrary('lib-02')).length, 1);
+    await context.reservations.save({ ...first, active: false });
+    await context.reservations.save({ ...first, id: 'reservation-2', userId: 'user-2', active: false });
     assert.equal(await context.reservations.isDocumentReserved('book-1'), true);
-    assert.equal(await context.reservations.countActive('user-2'), 1);
+    assert.equal(await context.reservations.countActive('user-2'), 0);
   });
 
   it('persiste une commande et son état', async () => {

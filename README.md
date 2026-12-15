@@ -39,22 +39,22 @@ Depuis l'espace admin, un administrateur connecté peut attribuer ou retirer le 
 
 Les sessions sont conservées dans MongoDB et le navigateur reçoit un cookie `HttpOnly`, `SameSite=Lax`, valable 30 jours. Les mots de passe ne sont pas enregistrés en clair.
 
-## Livres et réservations
+## Médiathèques, réservations et emprunts
 
-- `GET /api/books` : consulter le catalogue (connexion requise).
-- `GET /api/reservations` : consulter ses propres réservations (connexion requise).
-- `POST /api/reservations` : réserver un livre du catalogue par son titre avec `{ "bookTitle": "Le Petit Prince" }` (connexion requise).
-- `POST /api/reservations/:id/cancel` : annuler une de ses réservations (connexion requise).
-- `/api/admin/books` : CRUD du catalogue (admin requis). Les titres normalisés sont uniques ; un livre avec une réservation active ne peut pas être supprimé.
-- `/api/admin/users` : CRUD des comptes (admin requis). La création admin produit un membre ; l'attribution du rôle admin reste une action séparée. Le dernier admin ne peut pas être supprimé.
-- `/api/admin/users/:id/role` : attribuer `admin` ou `member` (admin requis).
-- `/api/admin/reservations` : CRUD de toutes les réservations (admin requis), avec application du profil, du quota et de la disponibilité du membre et du livre ciblés.
+- `GET /api/libraries` : liste des médiathèques.
+- `GET /api/books?libraryId=...` : catalogue et disponibilités par médiathèque (connexion requise).
+- `GET /api/reservations` et `POST /api/reservations` : consulter/réserver pour la médiathèque choisie (membre connecté uniquement). Le corps contient `bookTitle` et `libraryId`.
+- `POST /api/reservations/:id/cancel` : annuler sa réservation.
+- `GET /api/loans` : consulter ses emprunts ; un membre ne peut pas déclarer lui-même un retour.
+- `/api/admin/inventory` : consulter les stocks et `PUT /api/admin/inventory/:libraryId/:documentId` pour définir le nombre d'exemplaires d'un livre dans une médiathèque.
+- `/api/admin/loans` : consulter les emprunts, créer un emprunt lors de la remise physique du livre, et valider un retour. `GET /api/admin/loans/overdue` liste les retards.
+- `/api/admin/books`, `/api/admin/users` et `/api/admin/reservations` : CRUD admin. La suppression d'un compte ayant un emprunt actif ou la suppression d'un livre encore en circulation est refusée.
 
-L'interface admin présente uniquement la console de gestion des livres, des utilisateurs et des réservations ; les vues personnelles de catalogue et de réservation sont réservées aux membres.
+Une réservation immobilise un exemplaire dans une médiathèque. Un emprunt sans réservation est possible s'il reste un exemplaire disponible. Si une réservation active existe, seul son bénéficiaire peut retirer le livre. L'emprunt fixe une échéance à 21 jours. Seul un admin peut valider le retour ; l'alerte de retard apparaît dès que l'échéance est dépassée et disparaît après validation du retour. Les quotas restent de 5 réservations actives pour les étudiants et 10 pour les enseignants.
 
-L'identité et le profil proviennent de la session côté serveur ; le client ne peut pas réserver pour un autre usager ni choisir son quota. Les étudiants ont un plafond de 5 réservations actives et les enseignants de 10. Chaque titre du catalogue ne peut avoir qu'une réservation active à la fois ; une annulation le rend de nouveau disponible. Les tentatives sur un titre déjà réservé ou au-delà du quota renvoient `409` sans enregistrer la réservation.
+L'interface admin propose la gestion du catalogue, des comptes, des réservations, des stocks par médiathèque et des emprunts avec alertes de retard. Les membres gardent leurs vues de catalogue, réservations et emprunts.
 
-Les livres, comptes, sessions, réservations et commandes sont stockés dans les collections MongoDB `books`, `users`, `sessions`, `reservations` et `orders`. Des index uniques protègent les identifiants, les adresses e-mail, les jetons de session et la réservation active d'un même livre.
+Les données sont stockées dans MongoDB : `books`, `users`, `sessions`, `reservations`, `orders`, `libraries`, `inventory` et `loans`. Les stocks sont propres à chaque médiathèque ; les index protègent notamment l'identité des documents et le couple médiathèque/livre.
 
 Les cartes utilisent les couvertures Open Library lorsqu'elles existent ; si une couverture manque ou ne peut pas être chargée, elles affichent une photo de livre Unsplash en repli.
 
@@ -81,7 +81,7 @@ La campagne est organisée en trois niveaux :
 
 - `npm run test:unit` : règles métier et cas d'usage, sans MongoDB.
 - `npm run test:integration` : dépôts MongoDB, index d'unicité et import du fichier JSON.
-- `npm run test:e2e` : parcours HTTP complet d'un membre à travers l'inscription, la connexion, le catalogue et les réservations.
+- `npm run test:e2e` : parcours HTTP de membre et d'admin, incluant la réservation, la remise, le retard et le retour.
 - `npm test` : toute la campagne.
 
 MongoDB doit être démarré pour les tests d'intégration et de parcours. Ils utilisent `MONGODB_TEST_URI` ou, par défaut, `mongodb://127.0.0.1:27017`. Chaque exécution crée une base au nom aléatoire `mediatheque_test_*` et la supprime ensuite ; elle ne touche pas à la base de développement `mediatheque`. Pour viser une instance séparée, définissez `MONGODB_TEST_URI` avant de lancer les tests.

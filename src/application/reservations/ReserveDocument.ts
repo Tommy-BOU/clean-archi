@@ -1,6 +1,8 @@
 import { canReserve, reservationLimit } from '../../domain/reservations/QuotaPolicy';
 import { createReservation, type Reservation, type UserProfile } from '../../domain/reservations/Reservation';
 import { ReservationConflictError, type ReservationRepository } from './ReservationRepository';
+import type { InventoryRepository } from '../libraries/InventoryRepository';
+import type { LoanRepository } from '../loans/LoanRepository';
 
 export type ReserveResult =
   | { accepted: true; reservation: Reservation }
@@ -8,11 +10,24 @@ export type ReserveResult =
   | { accepted: false; reason: 'quota'; activeCount: number; limit: number };
 
 export class ReserveDocument {
-  constructor(private readonly repository: ReservationRepository) {}
+  constructor(
+    private readonly repository: ReservationRepository,
+    private readonly inventory: Pick<InventoryRepository, 'withBookLock' | 'getStock'>,
+    private readonly loans: Pick<LoanRepository, 'listActiveAtLibrary'>,
+  ) {}
 
-  execute(input: { userId: string; documentId: string; profile: UserProfile }): Promise<ReserveResult> {
-    return this.repository.withUserLock(input.userId, async () => {
-      if (await this.repository.isDocumentReserved(input.documentId)) {
+  execute(input: { userId: string; documentId: string; libraryId: string; profile: UserProfile }): Promise<ReserveResult> {
+    return this.inventory.withBookLock(input.libraryId, input.documentId, () =>
+      this.repository.withUserLock(input.userId, async () => {
+      const stock = await this.inventory.getStock(input.libraryId, input.documentId);
+      if (!stock) return { accepted: false, reason: 'unavailable' };
+      const [holds, activeLoans] = await Promise.all([
+        this.repository.listActiveAtLibrary(input.libraryId),
+        this.loans.listActiveAtLibrary(input.libraryId),
+      ]);
+      const bookHolds = holds.filter((item) => item.documentId === input.documentId);
+      if (bookHolds.some((item) => item.userId === input.userId)
+        || stock.totalCopies - bookHolds.length - activeLoans.filter((item) => item.documentId === input.documentId).length < 1) {
         return { accepted: false, reason: 'unavailable' };
       }
 
@@ -29,6 +44,6 @@ export class ReserveDocument {
         throw error;
       }
       return { accepted: true, reservation };
-    });
+    }));
   }
 }

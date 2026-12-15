@@ -15,12 +15,23 @@ const adminDialog = document.querySelector('#admin-dialog');
 const adminDialogForm = document.querySelector('#admin-dialog-form');
 const adminDialogFields = document.querySelector('#admin-dialog-fields');
 const adminMessage = document.querySelector('#admin-message');
+const memberLoansList = document.querySelector('#member-loans-list');
+const adminInventoryList = document.querySelector('#admin-inventory-list');
+const adminLoansList = document.querySelector('#admin-loans-list');
+const adminOverdueAlert = document.querySelector('#admin-overdue-alert');
 
 let currentUser = null;
 let books = [];
+let libraries = [];
 let adminBooks = [];
 let adminUsers = [];
 let adminReservations = [];
+let adminLibraries = [];
+let adminInventory = [];
+let adminLoans = [];
+let overdueLoans = [];
+let selectedLibraryId = '';
+let selectedAdminLibraryId = '';
 let activeCount = 0;
 let reservationLimit = 5;
 let recentBookId = null;
@@ -81,6 +92,7 @@ function enterLibrary(user) {
     : 'Parcourez le catalogue et réservez le prochain livre qui vous tente.';
   document.querySelector('#member-catalog-section').hidden = isAdmin;
   document.querySelector('#member-reservations-section').hidden = isAdmin;
+  document.querySelector('#member-loans-section').hidden = isAdmin;
   document.querySelector('#admin-panel').hidden = !isAdmin;
   refreshLibrary({ entrance: true });
 }
@@ -107,7 +119,9 @@ async function refreshLibrary({ entrance = false } = {}) {
     if (entrance) window.setTimeout(() => libraryView.classList.remove('entering'), 1400);
     return;
   }
+  await loadLibraries();
   await Promise.all([loadBooks(), loadReservations()]);
+  await loadLoans();
   renderBooks({ entrance });
   if (entrance) {
     window.setTimeout(() => {
@@ -119,13 +133,31 @@ async function refreshLibrary({ entrance = false } = {}) {
 
 async function loadBooks() {
   try {
-    const data = await api('/api/books');
+    const data = await api(`/api/books?libraryId=${encodeURIComponent(selectedLibraryId)}`);
     books = data.books || [];
     populateGenreFilter();
   } catch (error) {
     books = [];
     bookGrid.replaceChildren(makeEmptyState(error.message));
   }
+}
+
+async function loadLibraries() {
+  try {
+    const data = await api('/api/libraries');
+    libraries = data.libraries || [];
+    if (!libraries.some((library) => library.id === selectedLibraryId)) selectedLibraryId = libraries[0]?.id || '';
+    populateLibraryFilter();
+  } catch (error) {
+    libraries = [];
+    showLibraryMessage(error.message);
+  }
+}
+
+function populateLibraryFilter() {
+  const filter = document.querySelector('#library-filter');
+  filter.replaceChildren(...libraries.map((library) => new Option(`${library.name} · ${library.city}`, library.id)));
+  filter.value = selectedLibraryId;
 }
 
 async function loadReservations() {
@@ -139,6 +171,36 @@ async function loadReservations() {
     reservationsList.replaceChildren(makeEmptyState(error.message));
   }
 }
+
+async function loadLoans() {
+  try {
+    const data = await api('/api/loans');
+    renderMemberLoans(data.loans || []);
+  } catch (error) { memberLoansList.replaceChildren(makeEmptyState(error.message)); }
+}
+
+function renderMemberLoans(loans) {
+  const active = loans.filter((loan) => loan.status === 'active');
+  if (!active.length) {
+    memberLoansList.replaceChildren(makeEmptyState('Aucun emprunt en cours.', 'La remise du retour est validée au comptoir par une équipe de médiathèque.'));
+    return;
+  }
+  memberLoansList.replaceChildren(...active.map((loan) => {
+    const row = document.createElement('article');
+    row.className = `reservation-item loan-item${loan.overdue ? ' overdue' : ''}`;
+    const copy = document.createElement('div');
+    copy.className = 'reservation-text';
+    const title = document.createElement('strong');
+    title.textContent = loan.book?.title || `Livre ${loan.documentId}`;
+    const detail = document.createElement('span');
+    detail.textContent = `${loan.library?.name || 'Médiathèque'} · retour prévu le ${formatDate(loan.dueAt)}${loan.overdue ? ' · EN RETARD' : ''}`;
+    copy.append(title, detail);
+    row.append(copy);
+    return row;
+  }));
+}
+
+function formatDate(value) { return new Date(value).toLocaleDateString('fr-FR'); }
 
 function populateGenreFilter() {
   const filter = document.querySelector('#genre-filter');
@@ -271,7 +333,7 @@ function makeBookCard(book) {
   author.textContent = book.author;
   const status = document.createElement('p');
   status.className = `book-status${book.available ? '' : ' unavailable'}`;
-  status.textContent = book.available ? 'Disponible' : 'Déjà réservé · indisponible';
+  status.textContent = book.available ? `${book.availableCopies} exemplaire${book.availableCopies > 1 ? 's' : ''} disponible${book.availableCopies > 1 ? 's' : ''} ici` : 'Indisponible dans cette médiathèque';
   const description = document.createElement('p');
   description.className = 'book-description';
   description.textContent = book.description;
@@ -283,7 +345,7 @@ function makeBookCard(book) {
   const reserve = document.createElement('button');
   reserve.type = 'button';
   reserve.className = 'reserve-button';
-  reserve.textContent = !book.available ? 'Déjà réservé' : activeCount >= reservationLimit ? 'Quota atteint' : 'Réserver';
+  reserve.textContent = !book.available ? 'Indisponible ici' : activeCount >= reservationLimit ? 'Quota atteint' : 'Réserver ici';
   reserve.disabled = !book.available || activeCount >= reservationLimit;
   reserve.addEventListener('click', () => reserveBook(book, reserve));
   footer.append(year, reserve);
@@ -318,7 +380,7 @@ function makeReservationCard(reservation) {
   const title = document.createElement('strong');
   title.textContent = reservation.book?.title || `Livre ${reservation.documentId}`;
   const author = document.createElement('span');
-  author.textContent = reservation.book?.author || 'Réservation active';
+  author.textContent = `${reservation.book?.author || 'Réservation active'} · ${reservation.library?.name || 'Médiathèque'}`;
   copy.append(title, author);
   info.append(icon, copy);
   const cancel = document.createElement('button');
@@ -335,7 +397,7 @@ async function reserveBook(book, button) {
   button.classList.add('pending');
   button.textContent = 'Réservation…';
   try {
-    await api('/api/reservations', { method: 'POST', body: JSON.stringify({ bookTitle: book.title }) });
+    await api('/api/reservations', { method: 'POST', body: JSON.stringify({ bookTitle: book.title, libraryId: selectedLibraryId }) });
     recentBookId = book.id;
     showLibraryMessage(`« ${book.title} » est réservé.`, 'success');
     await refreshLibrary();
@@ -371,23 +433,120 @@ async function cancelReservation(id, button) {
 
 async function loadAdminData() {
   try {
-    const [bookData, userData, reservationData] = await Promise.all([
+    const [bookData, userData, reservationData, libraryData, loanData, overdueData] = await Promise.all([
       api('/api/admin/books'), api('/api/admin/users'), api('/api/admin/reservations'),
+      api('/api/libraries'), api('/api/admin/loans'), api('/api/admin/loans/overdue'),
     ]);
     adminBooks = bookData.books || [];
     adminUsers = userData.users || [];
     adminReservations = reservationData.reservations || [];
+    adminLibraries = libraryData.libraries || [];
+    adminLoans = loanData.loans || [];
+    overdueLoans = overdueData.loans || [];
+    if (!adminLibraries.some((library) => library.id === selectedAdminLibraryId)) selectedAdminLibraryId = adminLibraries[0]?.id || '';
+    populateAdminLibraryFilter();
     renderAdminBooks();
     renderAdminUsers();
     renderAdminReservations();
+    renderAdminLoans();
+    await loadAdminInventory();
   } catch (error) {
     showAdminMessage(error.message);
   }
 }
 
+function populateAdminLibraryFilter() {
+  const filter = document.querySelector('#admin-library-filter');
+  filter.replaceChildren(...adminLibraries.map((library) => new Option(`${library.name} · ${library.city}`, library.id)));
+  filter.value = selectedAdminLibraryId;
+}
+
+async function loadAdminInventory() {
+  if (!selectedAdminLibraryId) { adminInventoryList.replaceChildren(makeEmptyState('Aucune médiathèque configurée.')); return; }
+  try {
+    const data = await api(`/api/admin/inventory?libraryId=${encodeURIComponent(selectedAdminLibraryId)}`);
+    adminInventory = data.inventory || [];
+    renderAdminInventory();
+  } catch (error) { adminInventoryList.replaceChildren(makeEmptyState(error.message)); }
+}
+
+function renderAdminInventory() {
+  const rows = filterAdminRows('inventory', adminInventory, (item) => `${item.book?.title || ''} ${item.book?.author || ''}`, (item, filter) => filter === 'all' || (filter === 'available' ? item.availableCopies > 0 : item.availableCopies === 0));
+  adminInventoryList.replaceChildren(...rows.map((item) => {
+    const row = document.createElement('div');
+    row.className = 'admin-record inventory-record';
+    const identity = document.createElement('div');
+    identity.className = 'admin-record-copy';
+    const title = document.createElement('strong');
+    title.textContent = item.book?.title || `Livre ${item.documentId}`;
+    const detail = document.createElement('span');
+    detail.textContent = `${item.availableCopies} disponibles · ${item.reservedCopies} réservés · ${item.loanedCopies} empruntés`;
+    identity.append(title, detail);
+    const controls = document.createElement('div');
+    controls.className = 'stock-controls';
+    const input = document.createElement('input');
+    input.type = 'number'; input.min = String(item.reservedCopies + item.loanedCopies); input.max = '10000';
+    input.value = String(item.totalCopies); input.setAttribute('aria-label', `Nombre total d’exemplaires de ${title.textContent}`);
+    const save = actionButton('Enregistrer', () => saveAdminStock(item, input, save));
+    controls.append(input, save);
+    row.append(identity, controls);
+    return row;
+  }));
+  if (!adminInventory.length) adminInventoryList.append(makeEmptyState('Aucun livre dans le catalogue.'));
+}
+
+async function saveAdminStock(item, input, button) {
+  const totalCopies = Number(input.value);
+  if (!Number.isInteger(totalCopies) || totalCopies < 0) { showAdminMessage('Saisissez un nombre entier positif.'); return; }
+  button.disabled = true;
+  try {
+    await api(`/api/admin/inventory/${encodeURIComponent(item.libraryId)}/${encodeURIComponent(item.documentId)}`, {
+      method: 'PUT', body: JSON.stringify({ totalCopies }),
+    });
+    showAdminMessage('Stock de la médiathèque mis à jour.', 'success');
+    await Promise.all([loadAdminInventory(), loadAdminData()]);
+  } catch (error) { showAdminMessage(error.message); }
+  finally { button.disabled = false; }
+}
+
+function renderAdminLoans() {
+  adminOverdueAlert.hidden = overdueLoans.length === 0;
+  adminOverdueAlert.textContent = overdueLoans.length
+    ? `Alerte : ${overdueLoans.length} emprunt${overdueLoans.length > 1 ? 's' : ''} en retard. Contactez les membres concernés.` : '';
+  const rows = filterAdminRows('loans', adminLoans, (loan) => `${loan.book?.title || ''} ${loan.user?.name || ''} ${loan.library?.name || ''}`, (loan, filter) => filter === 'all' || (filter === 'overdue' ? loan.overdue : loan.status === filter));
+  adminLoansList.replaceChildren(...rows.map((loan) => {
+    const row = document.createElement('div');
+    row.className = `admin-record${loan.overdue ? ' overdue' : ''}`;
+    const identity = document.createElement('div');
+    identity.className = 'admin-record-copy';
+    const title = document.createElement('strong');
+    title.textContent = loan.book?.title || `Livre ${loan.documentId}`;
+    const detail = document.createElement('span');
+    const status = loan.status === 'returned' ? `Rendu le ${formatDate(loan.returnedAt)}` : `Retour prévu le ${formatDate(loan.dueAt)}${loan.overdue ? ' · EN RETARD' : ''}`;
+    detail.textContent = `${loan.user?.name || 'Compte supprimé'} · ${loan.library?.name || 'Médiathèque'} · ${status}`;
+    identity.append(title, detail);
+    const actions = document.createElement('div');
+    actions.className = 'admin-record-actions';
+    if (loan.status === 'active') actions.append(actionButton('Valider le retour', () => returnAdminLoan(loan), 'role-button'));
+    row.append(identity, actions);
+    return row;
+  }));
+  if (!adminLoans.length) adminLoansList.append(makeEmptyState('Aucun emprunt enregistré.'));
+}
+
+async function returnAdminLoan(loan) {
+  if (!window.confirm(`Confirmer le retour de « ${loan.book?.title || 'ce livre'} » ?`)) return;
+  try {
+    await api(`/api/admin/loans/${encodeURIComponent(loan.id)}/return`, { method: 'POST' });
+    showAdminMessage('Retour validé. L’exemplaire est de nouveau disponible.', 'success');
+    await loadAdminData();
+  } catch (error) { showAdminMessage(error.message); }
+}
+
 function renderAdminBooks() {
-  adminBooksList.replaceChildren(...adminBooks.map(makeAdminBookRow));
-  if (!adminBooks.length) adminBooksList.append(makeEmptyState('Aucun livre dans le catalogue.'));
+  const rows = filterAdminRows('books', adminBooks, (book) => `${book.title} ${book.author} ${book.category}`, () => true);
+  adminBooksList.replaceChildren(...rows.map(makeAdminBookRow));
+  if (!rows.length) adminBooksList.append(makeEmptyState('Aucun livre ne correspond à ces filtres.'));
 }
 
 function makeAdminBookRow(book) {
@@ -408,8 +567,9 @@ function makeAdminBookRow(book) {
 }
 
 function renderAdminUsers() {
-  usersList.replaceChildren(...adminUsers.map(makeAdminUserRow));
-  if (!adminUsers.length) usersList.append(makeEmptyState('Aucun compte utilisateur.'));
+  const rows = filterAdminRows('users', adminUsers, (user) => `${user.name} ${user.email}`, (user, filter) => filter === 'all' || user.role === filter || user.profile === filter);
+  usersList.replaceChildren(...rows.map(makeAdminUserRow));
+  if (!rows.length) usersList.append(makeEmptyState('Aucun compte ne correspond à ces filtres.'));
 }
 
 function makeAdminUserRow(user) {
@@ -434,8 +594,37 @@ function makeAdminUserRow(user) {
 }
 
 function renderAdminReservations() {
-  adminReservationsList.replaceChildren(...adminReservations.map(makeAdminReservationRow));
-  if (!adminReservations.length) adminReservationsList.append(makeEmptyState('Aucune réservation enregistrée.'));
+  const rows = filterAdminRows('reservations', adminReservations, (r) => `${r.book?.title || ''} ${r.user?.name || ''} ${r.library?.name || ''}`, (r, active) => r.active === active);
+  adminReservationsList.replaceChildren(...rows.map(makeAdminReservationRow));
+  if (!rows.length) adminReservationsList.append(makeEmptyState('Aucune réservation ne correspond à ces filtres.'));
+}
+
+function filterAdminRows(key, source, searchText, predicate) {
+  const query = document.querySelector(`[data-admin-search="${key}"]`)?.value.trim().toLocaleLowerCase('fr') || '';
+  const filterControl = document.querySelector(`[data-admin-filter="${key}"]`);
+  const sort = document.querySelector(`[data-admin-sort="${key}"]`)?.value || '';
+  const values = source.filter((item) => (!query || searchText(item).toLocaleLowerCase('fr').includes(query))
+    && (key === 'reservations' ? predicate(item, document.querySelector('[data-admin-filter="reservation-active"]').checked) : predicate(item, filterControl?.value || 'all')));
+  const comparators = {
+    title: (a, b) => (a.book?.title || a.title || '').localeCompare(b.book?.title || b.title || '', 'fr'),
+    'title-desc': (a, b) => (b.title || '').localeCompare(a.title || '', 'fr'),
+    author: (a, b) => (a.author || '').localeCompare(b.author || '', 'fr'),
+    'year-desc': (a, b) => (b.year || 0) - (a.year || 0),
+    genre: (a, b) => (a.category || '').localeCompare(b.category || '', 'fr'),
+    name: (a, b) => (a.name || '').localeCompare(b.name || '', 'fr'),
+    'name-desc': (a, b) => (b.name || '').localeCompare(a.name || '', 'fr'),
+    email: (a, b) => (a.email || '').localeCompare(b.email || '', 'fr'),
+    'date-desc': (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+    'date-asc': (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+    book: (a, b) => (a.book?.title || '').localeCompare(b.book?.title || '', 'fr'),
+    member: (a, b) => (a.user?.name || '').localeCompare(b.user?.name || '', 'fr'),
+    'available-desc': (a, b) => b.availableCopies - a.availableCopies,
+    'available-asc': (a, b) => a.availableCopies - b.availableCopies,
+    'total-desc': (a, b) => b.totalCopies - a.totalCopies,
+    'due-asc': (a, b) => Date.parse(a.dueAt || 0) - Date.parse(b.dueAt || 0),
+    'due-desc': (a, b) => Date.parse(b.dueAt || 0) - Date.parse(a.dueAt || 0),
+  };
+  return values.sort(comparators[sort] || (() => 0));
 }
 
 function makeAdminReservationRow(reservation) {
@@ -505,16 +694,32 @@ function openReservationDialog(reservation = null) {
   openAdminDialog(reservation ? 'Modifier la réservation' : 'Créer une réservation', [
     { name: 'userId', label: 'Membre', type: 'select', value: reservation?.userId || '', required: true, options: members.map((user) => [user.id, `${user.name} · ${user.email}`]) },
     { name: 'documentId', label: 'Livre', type: 'select', value: reservation?.documentId || '', required: true, options: adminBooks.map((book) => [book.id, `${book.title} · ${book.author}`]) },
+    { name: 'libraryId', label: 'Médiathèque de retrait', type: 'select', value: reservation?.libraryId || selectedAdminLibraryId, required: true, options: adminLibraries.map((library) => [library.id, `${library.name} · ${library.city}`]) },
     ...(reservation ? [{ name: 'active', label: 'Réservation active', type: 'checkbox', value: reservation.active }] : []),
   ], async (values) => {
     const editing = Boolean(reservation);
     await api(editing ? `/api/admin/reservations/${encodeURIComponent(reservation.id)}` : '/api/admin/reservations', {
       method: editing ? 'PUT' : 'POST', body: JSON.stringify({
-        userId: values.userId, documentId: values.documentId, ...(editing ? { active: Boolean(values.active) } : {}),
+        userId: values.userId, documentId: values.documentId, libraryId: values.libraryId,
+        ...(editing ? { active: Boolean(values.active) } : {}),
       }),
     });
     adminDialog.close();
     showAdminMessage(editing ? 'Réservation modifiée.' : 'Réservation créée.', 'success');
+    await loadAdminData();
+  });
+}
+
+function openLoanDialog() {
+  const members = adminUsers.filter((user) => user.role === 'member');
+  openAdminDialog('Valider la remise d’un livre', [
+    { name: 'userId', label: 'Membre qui récupère le livre', type: 'select', required: true, options: members.map((user) => [user.id, `${user.name} · ${user.email}`]) },
+    { name: 'documentId', label: 'Livre', type: 'select', required: true, options: adminBooks.map((book) => [book.id, `${book.title} · ${book.author}`]) },
+    { name: 'libraryId', label: 'Médiathèque', type: 'select', value: selectedAdminLibraryId, required: true, options: adminLibraries.map((library) => [library.id, `${library.name} · ${library.city}`]) },
+  ], async (values) => {
+    await api('/api/admin/loans', { method: 'POST', body: JSON.stringify(values) });
+    adminDialog.close();
+    showAdminMessage('Emprunt validé avec une échéance de retour à 21 jours.', 'success');
     await loadAdminData();
   });
 }
@@ -678,13 +883,29 @@ document.querySelector('#book-sort').addEventListener('change', resetCatalogPage
 document.querySelector('#hide-reserved').addEventListener('change', resetCatalogPage);
 document.querySelector('#page-previous').addEventListener('click', () => goToPage(currentPage - 1));
 document.querySelector('#page-next').addEventListener('click', () => goToPage(currentPage + 1));
+document.querySelector('#library-filter').addEventListener('change', () => {
+  selectedLibraryId = document.querySelector('#library-filter').value;
+  currentPage = 1;
+  refreshLibrary();
+});
 document.querySelectorAll('.admin-tab').forEach((tab) => tab.addEventListener('click', () => {
   document.querySelectorAll('.admin-tab').forEach((button) => button.classList.toggle('active', button === tab));
   document.querySelectorAll('.admin-tab-panel').forEach((panel) => { panel.hidden = panel.id !== `admin-${tab.dataset.adminTab}-panel`; });
 }));
+document.querySelectorAll('.admin-search, [data-admin-sort], [data-admin-filter]').forEach((control) => {
+  control.addEventListener(control.type === 'search' ? 'input' : 'change', () => {
+    const key = control.dataset.adminFilter === 'reservation-active' ? 'reservations' : control.dataset.adminSearch || control.dataset.adminSort || control.dataset.adminFilter;
+    ({ books: renderAdminBooks, users: renderAdminUsers, reservations: renderAdminReservations, inventory: renderAdminInventory, loans: renderAdminLoans })[key]?.();
+  });
+});
 document.querySelector('#admin-add-book').addEventListener('click', () => openBookDialog());
 document.querySelector('#admin-add-user').addEventListener('click', () => openUserDialog());
 document.querySelector('#admin-add-reservation').addEventListener('click', () => openReservationDialog());
+document.querySelector('#admin-add-loan').addEventListener('click', () => openLoanDialog());
+document.querySelector('#admin-library-filter').addEventListener('change', () => {
+  selectedAdminLibraryId = document.querySelector('#admin-library-filter').value;
+  loadAdminInventory();
+});
 document.querySelector('#admin-dialog-close').addEventListener('click', () => adminDialog.close());
 document.querySelector('#admin-dialog-cancel').addEventListener('click', () => adminDialog.close());
 

@@ -136,6 +136,10 @@ h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.04em; }
 .admin-tab { padding: 9px 13px; border: 0; border-radius: 5px; color: #78857d; background: transparent; cursor: pointer; font-size: 10px; font-weight: 650; }
 .admin-tab.active { color: var(--green-dark); background: #fff; box-shadow: 0 1px 5px rgba(27,45,37,.08); }
 .admin-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
+.admin-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.admin-search { min-width: min(250px, 100%); flex: 1 1 220px; padding: 9px 11px; border: 1px solid #e1e7e2; border-radius: 7px; color: var(--ink); background: #fff; font: inherit; font-size: 11px; }
+.admin-check-filter { display: inline-flex; align-items: center; gap: 7px; color: #64736a; font-size: 10px; white-space: nowrap; }
+.admin-check-filter input { accent-color: var(--green); }
 .admin-panel-heading h3 { margin: 0; font-size: 14px; }
 .compact-button { width: auto; min-height: 34px; gap: 12px; margin: 0; padding: 0 11px; font-size: 10px; }
 .admin-records { max-height: 520px; overflow: auto; border-top: 1px solid #eef0ed; }
@@ -145,6 +149,12 @@ h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.04em; }
 .admin-record-copy strong { font-size: 11px; }
 .admin-record-copy span { margin-top: 4px; color: #89958d; font-size: 9px; }
 .admin-record-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.admin-panel-hint { display: block; margin-top: 5px; color: #89958d; font-size: 9px; }
+.inventory-record { align-items: center; }
+.stock-controls { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.stock-controls input { width: 70px; height: 30px; padding: 0 7px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); background: white; font-size: 10px; }
+.overdue-notice, .admin-record.overdue { border-color: #efc3b4; color: #963f31; background: #fff3ef; }
+.loan-item.overdue { border-color: #efc3b4; background: #fff7f4; }
 .user-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 11px 0; border-top: 1px solid #eef0ed; }
 .user-identity strong, .user-identity span { display: block; }
 .user-identity strong { font-size: 11px; }
@@ -216,6 +226,8 @@ h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.04em; }
   .admin-section { padding: 17px 13px 12px; }
   .admin-record { align-items: flex-start; flex-direction: column; }
   .admin-record-actions { flex-wrap: wrap; }
+  .inventory-record { align-items: flex-start; }
+  .stock-controls { width: 100%; }
   .admin-tabs { overflow-x: auto; }
   .admin-tab { flex: 1 0 auto; }
   .admin-panel-heading { align-items: flex-start; flex-direction: column; }

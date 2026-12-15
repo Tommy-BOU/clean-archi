@@ -5,6 +5,8 @@ import { ReserveDocument } from '../../src/application/reservations/ReserveDocum
 import { ReservationConflictError, type ReservationRepository } from '../../src/application/reservations/ReservationRepository';
 import type { Reservation } from '../../src/domain/reservations/Reservation';
 import { changeOrderStatus, createOrder, orderTotalCents, type Order } from '../../src/domain/orders/Order';
+import type { InventoryRepository } from '../../src/application/libraries/InventoryRepository';
+import type { LoanRepository } from '../../src/application/loans/LoanRepository';
 
 describe('règles de quota', () => {
   it('applique les plafonds étudiant et enseignant', () => {
@@ -21,7 +23,7 @@ describe('cas d’usage de réservation', () => {
   it('refuse un document déjà réservé sans écrire de réservation', async () => {
     const repository = new MemoryReservations();
     repository.reservedDocumentIds.add('book-1');
-    const result = await new ReserveDocument(repository).execute({ userId: 'user-1', documentId: 'book-1', profile: 'student' });
+    const result = await new ReserveDocument(repository, fakeInventoryWithCopies(1), fakeLoans).execute({ userId: 'user-1', documentId: 'book-1', libraryId: 'lib-01', profile: 'student' });
     assert.deepEqual(result, { accepted: false, reason: 'unavailable' });
     assert.equal(repository.items.length, 0);
   });
@@ -29,10 +31,10 @@ describe('cas d’usage de réservation', () => {
   it('refuse au quota et accepte sous le quota', async () => {
     const repository = new MemoryReservations();
     repository.activeByUser.set('at-limit', 5);
-    const useCase = new ReserveDocument(repository);
-    const refused = await useCase.execute({ userId: 'at-limit', documentId: 'book-1', profile: 'student' });
+    const useCase = new ReserveDocument(repository, fakeInventory, fakeLoans);
+    const refused = await useCase.execute({ userId: 'at-limit', documentId: 'book-1', libraryId: 'lib-01', profile: 'student' });
     assert.deepEqual(refused, { accepted: false, reason: 'quota', activeCount: 5, limit: 5 });
-    const accepted = await useCase.execute({ userId: 'below-limit', documentId: 'book-2', profile: 'student' });
+    const accepted = await useCase.execute({ userId: 'below-limit', documentId: 'book-2', libraryId: 'lib-01', profile: 'student' });
     assert.equal(accepted.accepted, true);
     assert.equal(repository.items.length, 1);
   });
@@ -40,7 +42,7 @@ describe('cas d’usage de réservation', () => {
   it('traduit une collision concurrente en indisponibilité', async () => {
     const repository = new MemoryReservations();
     repository.failNextSave = new ReservationConflictError();
-    const result = await new ReserveDocument(repository).execute({ userId: 'user-1', documentId: 'book-1', profile: 'teacher' });
+    const result = await new ReserveDocument(repository, fakeInventory, fakeLoans).execute({ userId: 'user-1', documentId: 'book-1', libraryId: 'lib-01', profile: 'teacher' });
     assert.deepEqual(result, { accepted: false, reason: 'unavailable' });
   });
 });
@@ -80,6 +82,15 @@ class MemoryReservations implements ReservationRepository {
   async isDocumentReserved(documentId: string): Promise<boolean> { return this.reservedDocumentIds.has(documentId); }
   async listActiveDocumentIds(): Promise<string[]> { return [...this.reservedDocumentIds]; }
   async listAll(): Promise<Reservation[]> { return [...this.items]; }
+  async listActiveAtLibrary(libraryId: string): Promise<Reservation[]> {
+    return [
+      ...this.items.filter((item) => item.libraryId === libraryId && item.active),
+      ...[...this.reservedDocumentIds].map((documentId) => ({
+        id: `locked-${documentId}`, userId: 'another-user', documentId, libraryId, profile: 'student' as const,
+        active: true, createdAt: new Date().toISOString(),
+      })),
+    ];
+  }
   async isDocumentReservedExcept(documentId: string, reservationId: string): Promise<boolean> {
     return this.items.some((item) => item.id !== reservationId && item.documentId === documentId && item.active);
   }
@@ -92,3 +103,10 @@ class MemoryReservations implements ReservationRepository {
   async delete(id: string): Promise<boolean> { const before = this.items.length; this.items = this.items.filter((item) => item.id !== id); return this.items.length !== before; }
   async deleteByUser(userId: string): Promise<void> { this.items = this.items.filter((item) => item.userId !== userId); }
 }
+
+const fakeInventoryWithCopies = (totalCopies: number): Pick<InventoryRepository, 'withBookLock' | 'getStock'> => ({
+  withBookLock: async (_libraryId, _documentId, operation) => operation(),
+  getStock: async (libraryId, documentId) => ({ id: `${libraryId}:${documentId}`, libraryId, documentId, totalCopies }),
+});
+const fakeInventory = fakeInventoryWithCopies(5);
+const fakeLoans: Pick<LoanRepository, 'listActiveAtLibrary'> = { listActiveAtLibrary: async () => [] };

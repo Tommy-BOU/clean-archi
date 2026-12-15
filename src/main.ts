@@ -5,6 +5,8 @@ import { MongoAuthRepository } from './infrastructure/persistence/MongoAuthRepos
 import { MongoBookRepository } from './infrastructure/persistence/MongoBookRepository';
 import { MongoOrderRepository } from './infrastructure/persistence/MongoOrderRepository';
 import { MongoReservationRepository } from './infrastructure/persistence/MongoReservationRepository';
+import { MongoInventoryRepository } from './infrastructure/persistence/MongoInventoryRepository';
+import { MongoLoanRepository } from './infrastructure/persistence/MongoLoanRepository';
 import { seedBooks } from './infrastructure/persistence/seedBooks';
 import { createApp } from './presentation/http/app';
 import { createBootstrapAdmin } from './presentation/http/routes/auth';
@@ -31,8 +33,12 @@ async function start(): Promise<void> {
   });
 
   const reservations = new MongoReservationRepository(database);
+  const inventory = new MongoInventoryRepository(database);
+  const loans = new MongoLoanRepository(database);
+  await inventory.seedInventory((await books.findAll()).map((book) => book.id));
+  await inventory.assignLegacyReservations('lib-01');
   const orders = new MongoOrderRepository(database);
-  const app = createApp(reservations, orders, auth, books);
+  const app = createApp(reservations, orders, auth, books, inventory, loans);
   const server = app.listen(port, () => {
     console.log(`API démarrée sur http://localhost:${port}`);
     console.log(`Base MongoDB : ${process.env.MONGODB_DATABASE ?? 'mediatheque'}`);
