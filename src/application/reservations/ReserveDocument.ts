@@ -1,6 +1,6 @@
 import { canReserve, reservationLimit } from '../../domain/reservations/QuotaPolicy';
 import { createReservation, type Reservation, type UserProfile } from '../../domain/reservations/Reservation';
-import type { ReservationRepository } from './ReservationRepository';
+import { ReservationConflictError, type ReservationRepository } from './ReservationRepository';
 
 export type ReserveResult =
   | { accepted: true; reservation: Reservation }
@@ -22,7 +22,12 @@ export class ReserveDocument {
       }
 
       const reservation = createReservation(input);
-      await this.repository.save(reservation);
+      try {
+        await this.repository.save(reservation);
+      } catch (error) {
+        if (error instanceof ReservationConflictError) return { accepted: false, reason: 'unavailable' };
+        throw error;
+      }
       return { accepted: true, reservation };
     });
   }

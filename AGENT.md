@@ -7,17 +7,18 @@ Portail de médiathèque avec API REST Node.js/TypeScript et interface HTML/CSS/
 ## Commandes
 
 - `npm install` : installer les dépendances.
+- `docker compose up -d mongodb` : démarrer MongoDB localement.
 - `npm run dev` : démarrer en mode développement.
 - `npm run build` : compiler TypeScript dans `dist/`.
 - `npm start` : démarrer la version compilée.
 
-L'API écoute sur le port `3000` par défaut. `PORT` permet de le modifier. `DATA_FILE` configure le chemin du fichier JSON ; le défaut est `data/mediatheque.json`, relatif à la racine du projet. Le dossier et le fichier sont créés au démarrage. Le catalogue factice est ajouté si sa liste est vide.
+L'API écoute sur le port `3000` par défaut. `PORT` permet de le modifier. La persistance active est MongoDB ; `MONGODB_URI` et `MONGODB_DATABASE` configurent la connexion (défauts : `mongodb://127.0.0.1:27017` et `mediatheque`). Au premier démarrage d'une base vide, `DATA_FILE` (défaut `data/mediatheque.json`) est importé s'il existe. Le JSON n'est pas réécrit et sert de sauvegarde. Le catalogue factice est inséré s'il manque des titres.
 
 ## Architecture
 
 - `src/domain` : entités et règles métier ; ne pas y importer Express ni la persistance.
 - `src/application` : cas d'usage et interfaces de dépôt ; les dépendances pointent vers le domaine.
-- `src/infrastructure/persistence` : dépôts JSON et données de catalogue.
+- `src/infrastructure/persistence` : dépôts MongoDB, import du JSON historique et données de catalogue.
 - `src/infrastructure/security` : fonctions de dérivation et vérification des mots de passe.
 - `src/presentation/http` : application Express, routes, sessions et contrôle d'accès HTTP.
 - `public` : front autonome sans dépendance de build, servi par Express à `/`.
@@ -43,7 +44,7 @@ Garder les règles métier dans Domain, les coordonner dans Application, et lais
 
 ## Données et front
 
-Le fichier de données est ignoré par Git. Ne pas ajouter de données personnelles, mots de passe ou secrets au dépôt. Le dépôt JSON sérialise ses opérations et écrit les changements via un fichier temporaire avant remplacement du fichier principal.
+Les données MongoDB actives sont réparties entre `books`, `users`, `sessions`, `reservations` et `orders`. La migration JSON n'est lancée que pour une base vide et conserve le fichier source. Ne pas ajouter de données personnelles, mots de passe ou secrets au dépôt. Des index garantissent l'unicité d'un compte par e-mail et d'une réservation active par livre.
 
 Les couvertures Open Library sont des URLs distantes stockées dans les livres. Garder une photo Unsplash de repli dans le front en cas de couverture absente ou inaccessible.
 

@@ -1,15 +1,18 @@
 # Portail des médiathèques
 
-API REST Node.js et TypeScript pour les exercices de Clean Architecture, avec un front HTML/CSS/JavaScript sans framework. Les comptes, sessions, réservations, commandes et livres sont conservés dans `data/mediatheque.json`.
+API REST Node.js et TypeScript pour les exercices de Clean Architecture, avec un front HTML/CSS/JavaScript sans framework. Les comptes, sessions, réservations, commandes et livres sont conservés dans MongoDB.
 
 ## Démarrer
 
 ```bash
 npm install
+docker compose up -d mongodb
 npm run dev
 ```
 
-Le portail est accessible sur `http://localhost:3000/`, l'état du serveur sur `/api/health`. Le fichier JSON est créé au démarrage si nécessaire. Le catalogue factice est ajouté s'il est vide.
+Le portail est accessible sur `http://localhost:3000/`, l'état du serveur sur `/api/health`. MongoDB doit être démarré localement ou accessible via `MONGODB_URI`. Le catalogue factice est ajouté au démarrage si nécessaire.
+
+Configurez `MONGODB_URI` et `MONGODB_DATABASE` dans `.env` si besoin. Au premier démarrage, si la base cible est vide et que `data/mediatheque.json` existe, son contenu (livres, comptes, sessions, réservations et commandes) est importé automatiquement. Le fichier source est conservé comme sauvegarde ; il n'est plus utilisé comme stockage actif. Les anciennes sessions continuent de fonctionner après l'import.
 
 ## Premier administrateur
 
@@ -34,7 +37,7 @@ Depuis l'espace admin, un administrateur connecté peut attribuer ou retirer le 
 - `POST /api/auth/logout` : fermer la session.
 - `GET /api/auth/me` : récupérer le compte connecté.
 
-Les sessions sont conservées dans le JSON et le navigateur reçoit un cookie `HttpOnly`, `SameSite=Lax`, valable 30 jours. Les mots de passe ne sont pas enregistrés en clair.
+Les sessions sont conservées dans MongoDB et le navigateur reçoit un cookie `HttpOnly`, `SameSite=Lax`, valable 30 jours. Les mots de passe ne sont pas enregistrés en clair.
 
 ## Livres et réservations
 
@@ -47,7 +50,7 @@ Les sessions sont conservées dans le JSON et le navigateur reçoit un cookie `H
 
 L'identité et le profil proviennent de la session côté serveur ; le client ne peut pas réserver pour un autre usager ni choisir son quota. Les étudiants ont un plafond de 5 réservations actives et les enseignants de 10. Chaque titre du catalogue ne peut avoir qu'une réservation active à la fois ; une annulation le rend de nouveau disponible. Les tentatives sur un titre déjà réservé ou au-delà du quota renvoient `409` sans enregistrer la réservation.
 
-Le fichier [data/mediatheque.json](data/mediatheque.json) contient le catalogue de démonstration et la réservation d'exemple existante. Il est ignoré par Git pour préserver les données locales.
+Les livres, comptes, sessions, réservations et commandes sont stockés dans les collections MongoDB `books`, `users`, `sessions`, `reservations` et `orders`. Des index uniques protègent les identifiants, les adresses e-mail, les jetons de session et la réservation active d'un même livre.
 
 Les cartes utilisent les couvertures Open Library lorsqu'elles existent ; si une couverture manque ou ne peut pas être chargée, elles affichent une photo de livre Unsplash en repli.
 
@@ -57,7 +60,7 @@ Le catalogue peut être filtré par genre, trié par genre ou par titre, et les 
 
 - `src/domain` : entités et règles métier, sans dépendance HTTP.
 - `src/application` : cas d'usage et interfaces de dépôt.
-- `src/infrastructure/persistence` : dépôts JSON et catalogue de démonstration.
+- `src/infrastructure/persistence` : dépôts MongoDB et catalogue de démonstration ; l'ancien adaptateur JSON reste disponible pour référence.
 - `src/presentation/http` : routes, authentification HTTP et autorisations.
 - `public` : interface HTML/CSS/JavaScript.
 
