@@ -1,4 +1,5 @@
-export type UserProfile = 'student' | 'teacher';
+import type { UserProfile } from '../users/User';
+export type { UserProfile } from '../users/User';
 
 export interface Reservation {
   id: string;

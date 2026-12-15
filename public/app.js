@@ -1,62 +1,295 @@
-const userIdInput = document.querySelector('#user-id');
-const profileSelect = document.querySelector('#profile');
-const form = document.querySelector('#reservation-form');
-const submitButton = document.querySelector('#submit-button');
-const message = document.querySelector('#form-message');
-const reservationList = document.querySelector('#reservation-list');
-const reservationTotal = document.querySelector('#reservation-total');
-const quotaCount = document.querySelector('#quota-count');
+const authView = document.querySelector('#auth-view');
+const libraryView = document.querySelector('#library-view');
+const accountActions = document.querySelector('#account-actions');
+const loginPanel = document.querySelector('#login-panel');
+const registerPanel = document.querySelector('#register-panel');
+const loginTab = document.querySelector('#login-tab');
+const registerTab = document.querySelector('#register-tab');
+const libraryMessage = document.querySelector('#library-message');
+const bookGrid = document.querySelector('#book-grid');
+const reservationsList = document.querySelector('#reservations-list');
+const usersList = document.querySelector('#users-list');
 
-const profileLimit = () => profileSelect.value === 'teacher' ? 10 : 5;
+let currentUser = null;
+let books = [];
+let activeCount = 0;
+let reservationLimit = 5;
+const stockCoverUrls = [
+  'https://images.unsplash.com/photo-1585521549926-ca6526bda09e?auto=format&fit=crop&w=320&h=450&q=80',
+  'https://images.unsplash.com/photo-1589367046123-21af8a04a826?auto=format&fit=crop&w=320&h=450&q=80',
+  'https://images.unsplash.com/photo-1520467795206-62e33627e6ce?auto=format&fit=crop&w=320&h=450&q=80',
+  'https://images.unsplash.com/photo-1585521607120-182732851afe?auto=format&fit=crop&w=320&h=450&q=80',
+];
 
-function showMessage(text, kind = '') {
-  message.textContent = text;
-  message.className = `form-message ${kind}`;
+async function api(url, options = {}) {
+  const headers = { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) };
+  const response = await fetch(url, { credentials: 'same-origin', ...options, headers });
+  let data = {};
+  try { data = await response.json(); } catch { /* 204 response */ }
+  if (!response.ok) throw new Error(data.error || 'La demande a échoué.');
+  return data;
+}
+
+function showAuthMessage(formName, text, kind = 'error') {
+  const target = document.querySelector(`#${formName}-message`);
+  target.textContent = text;
+  target.className = `form-message ${kind}`;
+}
+
+function setAuthTab(tab) {
+  const showLogin = tab === 'login';
+  loginPanel.hidden = !showLogin;
+  registerPanel.hidden = showLogin;
+  loginTab.classList.toggle('active', showLogin);
+  registerTab.classList.toggle('active', !showLogin);
+  loginTab.setAttribute('aria-selected', String(showLogin));
+  registerTab.setAttribute('aria-selected', String(!showLogin));
+}
+
+function enterLibrary(user) {
+  currentUser = user;
+  authView.hidden = true;
+  libraryView.hidden = false;
+  accountActions.hidden = false;
+  document.querySelector('#account-name').textContent = user.name;
+  document.querySelector('#welcome-name').textContent = user.name.split(' ')[0];
+  document.querySelector('#profile-name').textContent = user.name;
+  document.querySelector('#profile-avatar').textContent = (user.name[0] || 'U').toUpperCase();
+  const profileName = user.profile === 'teacher' ? 'Enseignant' : 'Étudiant';
+  document.querySelector('#profile-label').textContent = user.role === 'admin' ? `${profileName} · Administrateur` : profileName;
+  document.querySelector('#admin-panel').hidden = user.role !== 'admin';
+  refreshLibrary();
+  if (user.role === 'admin') loadAdminUsers();
+}
+
+function leaveLibrary() {
+  currentUser = null;
+  libraryView.hidden = true;
+  accountActions.hidden = true;
+  authView.hidden = false;
+  setAuthTab('login');
+  document.querySelector('#login-password').value = '';
+}
+
+function showLibraryMessage(text, kind = 'error') {
+  libraryMessage.textContent = text;
+  libraryMessage.className = `notice ${kind}`;
+  libraryMessage.hidden = !text;
+}
+
+async function refreshLibrary() {
+  await Promise.all([loadBooks(), loadReservations()]);
+  renderBooks();
+}
+
+async function loadBooks() {
+  try {
+    const data = await api('/api/books');
+    books = data.books || [];
+  } catch (error) {
+    books = [];
+    bookGrid.replaceChildren(makeEmptyState(error.message));
+  }
 }
 
 async function loadReservations() {
-  const userId = userIdInput.value.trim();
-  if (!userId) {
-    reservationList.replaceChildren(makeEmptyState('Saisissez un identifiant usager.'));
-    reservationTotal.textContent = '0';
-    quotaCount.textContent = `0 / ${profileLimit()}`;
+  try {
+    const data = await api('/api/reservations');
+    activeCount = data.activeCount;
+    reservationLimit = data.limit;
+    document.querySelector('#quota-label').textContent = `Quota : ${activeCount} / ${reservationLimit}`;
+    renderReservations(data.reservations || []);
+  } catch (error) {
+    reservationsList.replaceChildren(makeEmptyState(error.message));
+  }
+}
+
+function renderBooks() {
+  const search = document.querySelector('#book-search').value.trim().toLocaleLowerCase('fr');
+  const visibleBooks = books.filter((book) =>
+    `${book.title} ${book.author} ${book.category}`.toLocaleLowerCase('fr').includes(search),
+  );
+  if (visibleBooks.length === 0) {
+    bookGrid.replaceChildren(makeEmptyState(search ? 'Aucun livre ne correspond à cette recherche.' : 'Le catalogue est vide.'));
     return;
   }
+  bookGrid.replaceChildren(...visibleBooks.map(makeBookCard));
+}
 
-  reservationList.replaceChildren(Object.assign(document.createElement('div'), {
-    className: 'loading-state',
-    textContent: 'Chargement des réservations…',
-  }));
-
-  try {
-    const response = await fetch(`/api/reservations?userId=${encodeURIComponent(userId)}`);
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Impossible de charger les réservations.');
-    if (userId !== userIdInput.value.trim()) return;
-
-    const reservations = data.reservations || [];
-    reservationTotal.textContent = String(reservations.length);
-    quotaCount.textContent = `${data.activeCount} / ${profileLimit()}`;
-    if (reservations.length === 0) {
-      reservationList.replaceChildren(makeEmptyState('Aucun document pour le moment.', 'Vos réservations apparaîtront ici.'));
+function makeBookCard(book) {
+  const card = document.createElement('article');
+  card.className = `book-card${book.available ? '' : ' unavailable'}`;
+  const top = document.createElement('div');
+  top.className = 'book-top';
+  const coverFrame = document.createElement('div');
+  coverFrame.className = 'book-cover-frame';
+  const cover = document.createElement('img');
+  cover.className = 'book-cover';
+  cover.alt = `Couverture de ${book.title}`;
+  cover.loading = 'lazy';
+  cover.referrerPolicy = 'no-referrer';
+  const fallbackIndex = [...book.id].reduce((sum, character) => sum + character.charCodeAt(0), 0) % stockCoverUrls.length;
+  cover.addEventListener('error', () => {
+    if (cover.dataset.fallbackUsed || !book.coverUrl) {
+      const placeholder = document.createElement('div');
+      placeholder.className = 'book-cover-placeholder';
+      placeholder.textContent = book.title;
+      cover.replaceWith(placeholder);
       return;
     }
-    reservationList.replaceChildren(...reservations.map(makeReservationItem));
+    cover.dataset.fallbackUsed = 'true';
+    cover.src = stockCoverUrls[fallbackIndex];
+  });
+  cover.src = book.coverUrl || stockCoverUrls[fallbackIndex];
+  coverFrame.append(cover);
+  const category = document.createElement('span');
+  category.className = 'book-category';
+  category.textContent = book.category;
+  top.append(coverFrame, category);
+
+  const title = document.createElement('h3');
+  title.textContent = book.title;
+  const author = document.createElement('p');
+  author.className = 'book-author';
+  author.textContent = book.author;
+  const status = document.createElement('p');
+  status.className = `book-status${book.available ? '' : ' unavailable'}`;
+  status.textContent = book.available ? 'Disponible' : 'Déjà réservé · indisponible';
+  const description = document.createElement('p');
+  description.className = 'book-description';
+  description.textContent = book.description;
+  const footer = document.createElement('div');
+  footer.className = 'book-footer';
+  const year = document.createElement('span');
+  year.className = 'book-year';
+  year.textContent = String(book.year);
+  const reserve = document.createElement('button');
+  reserve.type = 'button';
+  reserve.className = 'reserve-button';
+  reserve.textContent = !book.available ? 'Déjà réservé' : activeCount >= reservationLimit ? 'Quota atteint' : 'Réserver';
+  reserve.disabled = !book.available || activeCount >= reservationLimit;
+  reserve.addEventListener('click', () => reserveBook(book, reserve));
+  footer.append(year, reserve);
+  card.append(top, title, author, status, description, footer);
+  return card;
+}
+
+function renderReservations(reservations) {
+  const active = reservations.filter((reservation) => reservation.active);
+  if (active.length === 0) {
+    reservationsList.replaceChildren(makeEmptyState('Aucune réservation active.', 'Choisissez un livre dans le catalogue pour commencer.'));
+    return;
+  }
+  reservationsList.replaceChildren(...active.map(makeReservationCard));
+}
+
+function makeReservationCard(reservation) {
+  const card = document.createElement('article');
+  card.className = 'reservation-item';
+  const info = document.createElement('div');
+  info.className = 'reservation-info';
+  const icon = document.createElement('span');
+  icon.className = 'reservation-book-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.textContent = '▤';
+  const copy = document.createElement('div');
+  copy.className = 'reservation-text';
+  const title = document.createElement('strong');
+  title.textContent = reservation.book?.title || `Livre ${reservation.documentId}`;
+  const author = document.createElement('span');
+  author.textContent = reservation.book?.author || 'Réservation active';
+  copy.append(title, author);
+  info.append(icon, copy);
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'cancel-button';
+  cancel.textContent = 'Annuler';
+  cancel.addEventListener('click', () => cancelReservation(reservation.id, cancel));
+  card.append(info, cancel);
+  return card;
+}
+
+async function reserveBook(book, button) {
+  button.disabled = true;
+  try {
+    await api('/api/reservations', { method: 'POST', body: JSON.stringify({ bookTitle: book.title }) });
+    showLibraryMessage(`« ${book.title} » est réservé.`, 'success');
+    await refreshLibrary();
   } catch (error) {
-    reservationList.replaceChildren(makeEmptyState(error.message || 'Erreur de connexion à l’API.'));
+    showLibraryMessage(error.message);
+    await refreshLibrary();
+  }
+}
+
+async function cancelReservation(id, button) {
+  button.disabled = true;
+  try {
+    await api(`/api/reservations/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+    showLibraryMessage('La réservation a été annulée.', 'success');
+    await refreshLibrary();
+  } catch (error) {
+    showLibraryMessage(error.message);
+    button.disabled = false;
+  }
+}
+
+async function loadAdminUsers() {
+  try {
+    const data = await api('/api/admin/users');
+    usersList.replaceChildren(...data.users.map(makeUserRow));
+  } catch (error) {
+    usersList.replaceChildren(makeEmptyState(error.message));
+  }
+}
+
+function makeUserRow(user) {
+  const row = document.createElement('div');
+  row.className = 'user-row';
+  const identity = document.createElement('div');
+  identity.className = 'user-identity';
+  const name = document.createElement('strong');
+  name.textContent = user.name;
+  const detail = document.createElement('span');
+  detail.textContent = `${user.email} · ${user.profile === 'teacher' ? 'Enseignant' : 'Étudiant'}`;
+  identity.append(name, detail);
+  const access = document.createElement('div');
+  access.className = 'user-access';
+  const role = document.createElement('span');
+  role.className = 'user-role';
+  role.textContent = user.role === 'admin' ? 'Administrateur' : 'Membre';
+  access.append(role);
+  if (user.id !== currentUser.id) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'role-button';
+    button.textContent = user.role === 'admin' ? 'Retirer admin' : 'Donner admin';
+    button.addEventListener('click', () => changeUserRole(user.id, user.role === 'admin' ? 'member' : 'admin', button));
+    access.append(button);
+  }
+  row.append(identity, access);
+  return row;
+}
+
+async function changeUserRole(userId, role, button) {
+  button.disabled = true;
+  try {
+    await api(`/api/admin/users/${encodeURIComponent(userId)}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    });
+    await loadAdminUsers();
+  } catch (error) {
+    showLibraryMessage(error.message);
+    button.disabled = false;
   }
 }
 
 function makeEmptyState(title, subtitle = '') {
   const wrapper = document.createElement('div');
   wrapper.className = 'empty-state';
-  const icon = document.createElement('span');
-  icon.className = 'empty-icon';
-  icon.setAttribute('aria-hidden', 'true');
-  icon.textContent = '⌕';
   const heading = document.createElement('strong');
   heading.textContent = title;
-  wrapper.append(icon, heading);
+  wrapper.append(heading);
   if (subtitle) {
     const detail = document.createElement('span');
     detail.textContent = subtitle;
@@ -65,84 +298,62 @@ function makeEmptyState(title, subtitle = '') {
   return wrapper;
 }
 
-function makeReservationItem(reservation) {
-  const item = document.createElement('article');
-  item.className = `reservation-item${reservation.active ? '' : ' inactive'}`;
+loginTab.addEventListener('click', () => setAuthTab('login'));
+registerTab.addEventListener('click', () => setAuthTab('register'));
 
-  const info = document.createElement('div');
-  info.className = 'document-info';
-  const icon = document.createElement('span');
-  icon.className = 'book-icon';
-  icon.setAttribute('aria-hidden', 'true');
-  icon.textContent = '▤';
-  const copy = document.createElement('div');
-  copy.className = 'document-copy';
-  const title = document.createElement('strong');
-  title.textContent = `Document ${reservation.documentId}`;
-  const status = document.createElement('span');
-  status.textContent = reservation.active ? 'Réservation active' : 'Annulée';
-  copy.append(title, status);
-  info.append(icon, copy);
-  item.append(info);
-
-  if (reservation.active) {
-    const cancelButton = document.createElement('button');
-    cancelButton.className = 'cancel-button';
-    cancelButton.type = 'button';
-    cancelButton.textContent = 'Annuler';
-    cancelButton.addEventListener('click', () => cancelReservation(reservation.id, cancelButton));
-    item.append(cancelButton);
-  }
-  return item;
-}
-
-async function cancelReservation(id, button) {
+document.querySelector('#login-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button[type="submit"]');
   button.disabled = true;
   try {
-    const response = await fetch(`/api/reservations/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Impossible d’annuler cette réservation.');
-    showMessage('Réservation annulée.', 'success');
-    await loadReservations();
+    const data = await api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: document.querySelector('#login-email').value,
+        password: document.querySelector('#login-password').value,
+      }),
+    });
+    enterLibrary(data.user);
   } catch (error) {
-    showMessage(error.message || 'Erreur de connexion à l’API.', 'error');
+    showAuthMessage('login', error.message);
+  } finally {
     button.disabled = false;
   }
-}
+});
 
-form.addEventListener('submit', async (event) => {
+document.querySelector('#register-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const userId = userIdInput.value.trim();
-  const documentId = document.querySelector('#document-id').value.trim();
-  if (!userId || !documentId) return;
-
-  submitButton.disabled = true;
-  showMessage('Enregistrement en cours…');
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
   try {
-    const response = await fetch('/api/reservations', {
+    const data = await api('/api/auth/register', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, documentId, profile: profileSelect.value }),
+      body: JSON.stringify({
+        name: document.querySelector('#register-name').value,
+        email: document.querySelector('#register-email').value,
+        password: document.querySelector('#register-password').value,
+        profile: document.querySelector('#register-profile').value,
+      }),
     });
-    const data = await response.json();
-    if (!response.ok) {
-      const detail = data.activeCount === undefined ? '' : ` (${data.activeCount}/${data.limit} réservations actives)`;
-      throw new Error(`${data.error || 'La réservation a échoué.'}${detail}`);
-    }
-    document.querySelector('#document-id').value = '';
-    showMessage('Votre réservation est confirmée.', 'success');
-    await loadReservations();
+    enterLibrary(data.user);
   } catch (error) {
-    showMessage(error.message || 'Erreur de connexion à l’API.', 'error');
+    showAuthMessage('register', error.message);
   } finally {
-    submitButton.disabled = false;
+    button.disabled = false;
   }
 });
 
-let userChangeTimer;
-userIdInput.addEventListener('input', () => {
-  clearTimeout(userChangeTimer);
-  userChangeTimer = setTimeout(loadReservations, 250);
+document.querySelector('#logout-button').addEventListener('click', async () => {
+  try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* Clear the local view even if the session already expired. */ }
+  leaveLibrary();
 });
-profileSelect.addEventListener('change', loadReservations);
-loadReservations();
+
+document.querySelector('#book-search').addEventListener('input', renderBooks);
+
+api('/api/auth/me')
+  .then((data) => enterLibrary(data.user))
+  .catch(() => {
+    authView.hidden = false;
+    libraryView.hidden = true;
+    accountActions.hidden = true;
+  });

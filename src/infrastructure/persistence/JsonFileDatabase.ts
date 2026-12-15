@@ -4,10 +4,16 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Order } from '../../domain/orders/Order';
 import type { Reservation } from '../../domain/reservations/Reservation';
+import type { Book } from '../../domain/books/Book';
+import type { StoredUser } from '../../domain/users/User';
+import type { UserSession } from '../../domain/users/Session';
 
 export interface JsonDatabaseState {
   reservations: Reservation[];
   orders: Order[];
+  books: Book[];
+  users: StoredUser[];
+  sessions: UserSession[];
 }
 
 interface TransactionContext {
@@ -15,7 +21,13 @@ interface TransactionContext {
   dirty: boolean;
 }
 
-const emptyState = (): JsonDatabaseState => ({ reservations: [], orders: [] });
+const emptyState = (): JsonDatabaseState => ({
+  reservations: [],
+  orders: [],
+  books: [],
+  users: [],
+  sessions: [],
+});
 
 export class JsonFileDatabase {
   private readonly context = new AsyncLocalStorage<TransactionContext>();
@@ -69,6 +81,9 @@ export class JsonFileDatabase {
       return {
         reservations: Array.isArray(data.reservations) ? data.reservations : [],
         orders: Array.isArray(data.orders) ? data.orders : [],
+        books: Array.isArray(data.books) ? data.books : [],
+        users: Array.isArray(data.users) ? data.users : [],
+        sessions: Array.isArray(data.sessions) ? data.sessions : [],
       };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return emptyState();

@@ -1,4 +1,4 @@
-import type { UserProfile } from './Reservation';
+import type { UserProfile } from '../users/User';
 
 export function reservationLimit(profile: UserProfile): number {
   return profile === 'teacher' ? 10 : 5;

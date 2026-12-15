@@ -1,6 +1,6 @@
-# API des exercices Clean Architecture
+# Portail des médiathèques
 
-API REST Node.js et TypeScript pour les exercices du cours : réservations de médiathèque et service Commandes. Les données sont conservées dans `data/mediatheque.json`, créé automatiquement au premier démarrage. Aucun serveur de base de données n'est nécessaire.
+API REST Node.js et TypeScript pour les exercices de Clean Architecture, avec un front HTML/CSS/JavaScript sans framework. Les comptes, sessions, réservations, commandes et livres sont conservés dans `data/mediatheque.json`.
 
 ## Démarrer
 
@@ -9,61 +9,55 @@ npm install
 npm run dev
 ```
 
-Le serveur écoute sur `http://localhost:3000`. Ouvrez `http://localhost:3000/` pour utiliser le formulaire de réservation, ou `http://localhost:3000/api/health` pour vérifier l'état du serveur. Le dossier `data` et le fichier JSON vide sont créés au démarrage, dans le dossier du projet. Le chemin absolu s'affiche dans la console du serveur. Vous pouvez choisir le port et le fichier de données dans `.env` :
+Le portail est accessible sur `http://localhost:3000/`, l'état du serveur sur `/api/health`. Le fichier JSON est créé au démarrage si nécessaire. Le catalogue factice est ajouté s'il est vide.
+
+## Premier administrateur
+
+L'inscription publique crée uniquement des comptes `member`. Le profil d'usage (`student` ou `teacher`) est choisi à l'inscription ; il fixe le quota de réservation. Il n'y a pas de champ de rôle dans le formulaire.
+
+Pour créer le premier administrateur, renseignez ces variables dans votre fichier `.env` avant de démarrer le serveur :
 
 ```dotenv
-PORT=3000
-DATA_FILE=data/mediatheque.json
+BOOTSTRAP_ADMIN_EMAIL=admin@votre-reseau.fr
+BOOTSTRAP_ADMIN_PASSWORD=choisissez-un-secret-aleatoire-de-16-caracteres-minimum
+BOOTSTRAP_ADMIN_NAME=Administrateur du réseau
 ```
 
-## Réservations
+Si aucun administrateur n'existe, le compte configuré est créé avec le rôle `admin` (ou promu si cette adresse correspond déjà à un membre). Une fois un administrateur présent, ce mécanisme ne promeut plus aucun autre compte. Laissez le secret dans `.env`, qui est ignoré par Git.
 
-- `POST /api/reservations` : réserver un document. Les étudiants ont un plafond de 5 réservations actives, les enseignants de 10. Les demandes concurrentes sont sérialisées pour éviter de dépasser le plafond.
-- `GET /api/reservations?userId=U1` : consulter les réservations et le nombre actif d'un usager.
-- `POST /api/reservations/:id/cancel` : annuler une réservation active.
+Depuis l'espace admin, un administrateur connecté peut attribuer ou retirer le rôle admin à un membre. Le dernier administrateur ne peut pas se retirer son propre rôle. Les admins choisissent aussi un profil étudiant ou enseignant à la création de leur compte, et conservent le quota correspondant.
 
-Exemple :
+## Inscription et connexion
 
-```json
-{
-  "userId": "U1",
-  "documentId": "D9",
-  "profile": "student"
-}
-```
+- `POST /api/auth/register` : créer un compte avec `name`, `email`, `password` et `profile` (`student` ou `teacher`). Mot de passe : 10 caractères minimum. La connexion est ouverte automatiquement après l'inscription.
+- `POST /api/auth/login` : ouvrir une session.
+- `POST /api/auth/logout` : fermer la session.
+- `GET /api/auth/me` : récupérer le compte connecté.
 
-En cas de quota atteint, l'API renvoie `409` et ne crée pas de réservation. Pour les exercices, le profil est fourni dans la requête ; un vrai portail devrait le déterminer côté serveur après authentification.
+Les sessions sont conservées dans le JSON et le navigateur reçoit un cookie `HttpOnly`, `SameSite=Lax`, valable 30 jours. Les mots de passe ne sont pas enregistrés en clair.
 
-## Commandes
+## Livres et réservations
 
-- `POST /api/orders` : créer une commande avec au moins une ligne.
-- `GET /api/orders/:id` : retrouver une commande par son identifiant ; une commande inconnue renvoie `404`.
-- `POST /api/orders/:id/pay` : passer de `created` à `paid`.
-- `POST /api/orders/:id/ship` : passer de `paid` à `shipped`.
-- `POST /api/orders/:id/cancel` : annuler une commande `created` ou `paid`. Une commande expédiée ne peut pas être annulée (`409`).
+- `GET /api/books` : consulter le catalogue (connexion requise).
+- `GET /api/reservations` : consulter ses propres réservations (connexion requise).
+- `POST /api/reservations` : réserver un livre du catalogue par son titre avec `{ "bookTitle": "Le Petit Prince" }` (connexion requise).
+- `POST /api/reservations/:id/cancel` : annuler une de ses réservations (connexion requise).
+- `GET /api/admin/users` : lister les membres (admin requis).
+- `PATCH /api/admin/users/:id/role` : attribuer `admin` ou `member` (admin requis).
 
-Exemple de création :
+L'identité et le profil proviennent de la session côté serveur ; le client ne peut pas réserver pour un autre usager ni choisir son quota. Les étudiants ont un plafond de 5 réservations actives et les enseignants de 10. Chaque titre du catalogue ne peut avoir qu'une réservation active à la fois ; une annulation le rend de nouveau disponible. Les tentatives sur un titre déjà réservé ou au-delà du quota renvoient `409` sans enregistrer la réservation.
 
-```json
-{
-  "customerId": "C42",
-  "lines": [
-    { "productId": "P1", "quantity": 2, "unitPriceCents": 800 }
-  ]
-}
-```
+Le fichier [data/mediatheque.json](data/mediatheque.json) contient le catalogue de démonstration et la réservation d'exemple existante. Il est ignoré par Git pour préserver les données locales.
 
-Le total est calculé par le domaine et renvoyé en centimes (`totalCents`). Il n'est jamais fourni par le client.
+Les cartes utilisent les couvertures Open Library lorsqu'elles existent ; si une couverture manque ou ne peut pas être chargée, elles affichent une photo de livre Unsplash en repli.
 
 ## Architecture
 
-- `src/domain` : entités, transitions et règles métier, sans dépendance HTTP.
-- `src/application` : cas d'usage et contrats des dépôts.
-- `src/infrastructure/persistence` : adapter de persistance JSON.
-- `src/presentation/http` : routes et réponses REST.
-- `public` : interface HTML/CSS/JavaScript sans framework.
-
-Le dépôt JSON conserve les deux modules dans le même fichier et écrit les changements de façon atomique. Supprimez `data/mediatheque.json` pour repartir d'un état vide.
+- `src/domain` : entités et règles métier, sans dépendance HTTP.
+- `src/application` : cas d'usage et interfaces de dépôt.
+- `src/infrastructure/persistence` : dépôts JSON et catalogue de démonstration.
+- `src/presentation/http` : routes, authentification HTTP et autorisations.
+- `public` : interface HTML/CSS/JavaScript.
 
 Compiler et lancer la version compilée :
 

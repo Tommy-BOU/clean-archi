@@ -4,80 +4,106 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6f7f5">
-    <title>Réservations · Médiathèque</title>
+    <title>Médiathèque · Réservations</title>
     <link rel="stylesheet" href="/styles.css">
     <script src="/app.js" defer></script>
   </head>
   <body>
     <main class="page-shell">
       <header class="topbar">
-        <a class="brand" href="/" aria-label="Accueil médiathèque">
-          <span class="brand-mark" aria-hidden="true">m</span>
-          <span>Médiathèque</span>
-        </a>
-        <span class="api-status"><span class="status-dot"></span> Service disponible</span>
+        <a class="brand" href="/" aria-label="Accueil médiathèque"><span class="brand-mark" aria-hidden="true">m</span><span>Médiathèque</span></a>
+        <div id="account-actions" class="account-actions" hidden>
+          <span id="account-name"></span>
+          <button id="logout-button" class="quiet-button" type="button">Se déconnecter</button>
+        </div>
       </header>
 
-      <section class="intro" aria-labelledby="page-title">
-        <p class="eyebrow">PORTAIL DU RÉSEAU</p>
-        <h1 id="page-title">Vos réservations,<br><span>en toute simplicité.</span></h1>
-        <p class="intro-copy">Réservez un document dans l'une des médiathèques du réseau, puis retirez-le près de chez vous.</p>
-      </section>
-
-      <section class="workspace" aria-label="Gestion des réservations">
-        <div class="card reservation-card">
-          <div class="card-heading">
-            <div>
-              <p class="eyebrow">NOUVELLE DEMANDE</p>
-              <h2>Réserver un document</h2>
-            </div>
-            <span class="step-mark" aria-hidden="true">01</span>
-          </div>
-
-          <form id="reservation-form">
-            <label for="user-id">Identifiant usager</label>
-            <input id="user-id" name="userId" type="text" value="U1" autocomplete="off" required>
-
-            <label for="profile">Votre profil</label>
-            <select id="profile" name="profile">
-              <option value="student">Étudiant · 5 réservations maximum</option>
-              <option value="teacher">Enseignant · 10 réservations maximum</option>
-            </select>
-
-            <label for="document-id">Identifiant du document</label>
-            <input id="document-id" name="documentId" type="text" placeholder="Ex. D9" autocomplete="off" required>
-
-            <div class="quota-row">
-              <span>Réservations actives</span>
-              <strong id="quota-count">—</strong>
-            </div>
-
-            <button id="submit-button" class="primary-button" type="submit">
-              <span>Confirmer la réservation</span><span aria-hidden="true">↗</span>
-            </button>
-            <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
-          </form>
+      <section id="auth-view" class="auth-layout" aria-labelledby="auth-title">
+        <div class="auth-intro">
+          <p class="eyebrow">LE RÉSEAU DES MÉDIATHÈQUES</p>
+          <h1>Un livre vous attend<br><span>quelque part.</span></h1>
+          <p>Connectez-vous pour retrouver vos réservations ou découvrir le catalogue du réseau.</p>
+          <div class="auth-note"><span class="note-icon" aria-hidden="true">✳</span><span>Une inscription suffit pour accéder aux neuf médiathèques.</span></div>
         </div>
 
-        <div class="card list-card">
-          <div class="card-heading list-heading">
-            <div>
-              <p class="eyebrow">ESPACE PERSONNEL</p>
-              <h2>Vos documents</h2>
-            </div>
-            <span id="reservation-total" class="count-badge">0</span>
+        <div class="card auth-card">
+          <div class="auth-tabs" role="tablist" aria-label="Accès au compte">
+            <button id="login-tab" class="auth-tab active" role="tab" aria-selected="true" type="button">Connexion</button>
+            <button id="register-tab" class="auth-tab" role="tab" aria-selected="false" type="button">Créer un compte</button>
           </div>
-          <div id="reservation-list" class="reservation-list" aria-live="polite">
-            <div class="loading-state">Chargement des réservations…</div>
+
+          <div id="login-panel" role="tabpanel">
+            <p class="eyebrow">BON RETOUR</p>
+            <h2 id="auth-title">Connectez-vous</h2>
+            <form id="login-form" class="auth-form">
+              <label for="login-email">Adresse e-mail</label>
+              <input id="login-email" name="email" type="email" autocomplete="email" required>
+              <label for="login-password">Mot de passe</label>
+              <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+              <button class="primary-button" type="submit"><span>Se connecter</span><span aria-hidden="true">↗</span></button>
+              <p id="login-message" class="form-message" role="status" aria-live="polite"></p>
+            </form>
           </div>
-          <p class="list-footnote">Une réservation annulée n'est plus comptée dans votre quota.</p>
+
+          <div id="register-panel" role="tabpanel" hidden>
+            <p class="eyebrow">BIENVENUE DANS LE RÉSEAU</p>
+            <h2>Créer votre compte</h2>
+            <form id="register-form" class="auth-form">
+              <label for="register-name">Nom complet</label>
+              <input id="register-name" name="name" type="text" autocomplete="name" minlength="2" maxlength="80" required>
+              <label for="register-email">Adresse e-mail</label>
+              <input id="register-email" name="email" type="email" autocomplete="email" required>
+              <label for="register-profile">Votre profil</label>
+              <select id="register-profile" name="profile" required>
+                <option value="student">Étudiant · 5 réservations actives</option>
+                <option value="teacher">Enseignant · 10 réservations actives</option>
+              </select>
+              <label for="register-password">Mot de passe</label>
+              <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+              <p class="field-hint">10 caractères minimum. Le rôle administrateur est attribué séparément.</p>
+              <button class="primary-button" type="submit"><span>Créer mon compte</span><span aria-hidden="true">↗</span></button>
+              <p id="register-message" class="form-message" role="status" aria-live="polite"></p>
+            </form>
+          </div>
         </div>
       </section>
 
-      <footer class="footer">
-        <span>Portail de réservation des médiathèques</span>
-        <a href="/api/health">État de l'API <span aria-hidden="true">↗</span></a>
-      </footer>
+      <section id="library-view" class="library-view" hidden>
+        <div class="welcome-row">
+          <div>
+            <p class="eyebrow">VOTRE ESPACE</p>
+            <h1>Bonjour <span id="welcome-name"></span></h1>
+            <p class="welcome-copy">Parcourez le catalogue et réservez le prochain livre qui vous tente.</p>
+          </div>
+          <div class="profile-card"><span id="profile-avatar" class="profile-avatar">U</span><div><strong id="profile-name"></strong><span id="profile-label"></span></div></div>
+        </div>
+
+        <div id="library-message" class="notice" role="status" aria-live="polite" hidden></div>
+
+        <section class="catalog-section" aria-labelledby="catalog-title">
+          <div class="section-heading">
+            <div><p class="eyebrow">À DÉCOUVRIR</p><h2 id="catalog-title">Le catalogue</h2></div>
+            <label class="search-box"><span aria-hidden="true">⌕</span><input id="book-search" type="search" placeholder="Titre ou auteur" aria-label="Rechercher un livre"></label>
+          </div>
+          <div id="book-grid" class="book-grid"><div class="loading-state">Chargement du catalogue…</div></div>
+        </section>
+
+        <section class="reservations-section" aria-labelledby="reservations-title">
+          <div class="section-heading reservations-heading">
+            <div><p class="eyebrow">VOTRE SÉLECTION</p><h2 id="reservations-title">Mes réservations</h2></div>
+            <div class="quota-pill"><span class="quota-dot"></span><span id="quota-label">Quota : —</span></div>
+          </div>
+          <div id="reservations-list" class="reservations-list"><div class="loading-state">Chargement de vos réservations…</div></div>
+        </section>
+
+        <section id="admin-panel" class="admin-section" aria-labelledby="admin-title" hidden>
+          <div class="section-heading"><div><p class="eyebrow">GESTION DES ACCÈS</p><h2 id="admin-title">Comptes membres</h2></div><span class="admin-badge">ADMIN</span></div>
+          <p class="section-description">Seuls les administrateurs peuvent attribuer ou retirer le rôle administrateur.</p>
+          <div id="users-list" class="users-list"><div class="loading-state">Chargement des comptes…</div></div>
+        </section>
+      </section>
+
+      <footer class="footer"><span>Portail de réservation des médiathèques · Couvertures via <a href="https://openlibrary.org/" target="_blank" rel="noreferrer">Open Library</a>, photos de repli via <a href="https://unsplash.com/" target="_blank" rel="noreferrer">Unsplash</a></span><a href="/api/health">État de l’API <span aria-hidden="true">↗</span></a></footer>
     </main>
   </body>
 </html>

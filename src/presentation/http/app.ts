@@ -2,18 +2,33 @@ import express, { type ErrorRequestHandler } from 'express';
 import path from 'node:path';
 import type { OrderRepository } from '../../application/orders/OrderRepository';
 import type { ReservationRepository } from '../../application/reservations/ReservationRepository';
+import type { AuthRepository } from '../../application/auth/AuthRepository';
+import type { BookRepository } from '../../application/books/BookRepository';
 import { healthRouter } from './routes/health';
 import { createOrdersRouter } from './routes/orders';
 import { createReservationsRouter } from './routes/reservations';
+import { createAuthRouter } from './routes/auth';
+import { createBooksRouter } from './routes/books';
+import { createAdminRouter } from './routes/admin';
+import { createRequireUser, requireAdmin } from './middleware/authentication';
 
-export function createApp(reservations: ReservationRepository, orders: OrderRepository) {
+export function createApp(
+  reservations: ReservationRepository,
+  orders: OrderRepository,
+  auth: AuthRepository,
+  books: BookRepository,
+) {
   const app = express();
+  const requireUser = createRequireUser(auth);
 
   app.disable('x-powered-by');
   app.use(express.static(path.resolve(__dirname, '../../../public')));
   app.use(express.json());
   app.use('/api/health', healthRouter);
-  app.use('/api/reservations', createReservationsRouter(reservations));
+  app.use('/api/auth', createAuthRouter(auth));
+  app.use('/api/books', createBooksRouter(books, reservations, requireUser));
+  app.use('/api/reservations', createReservationsRouter(reservations, books, requireUser));
+  app.use('/api/admin', createAdminRouter(auth, requireUser, requireAdmin));
   app.use('/api/orders', createOrdersRouter(orders));
 
   app.use((_request, response) => {

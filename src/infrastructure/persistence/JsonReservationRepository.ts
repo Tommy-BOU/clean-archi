@@ -15,6 +15,18 @@ export class JsonReservationRepository implements ReservationRepository {
     );
   }
 
+  isDocumentReserved(documentId: string): Promise<boolean> {
+    return this.database.transaction((state) =>
+      state.reservations.some((item) => item.documentId === documentId && item.active),
+    );
+  }
+
+  listActiveDocumentIds(): Promise<string[]> {
+    return this.database.transaction((state) =>
+      [...new Set(state.reservations.filter((item) => item.active).map((item) => item.documentId))],
+    );
+  }
+
   save(reservation: Reservation): Promise<void> {
     return this.database.transaction((state) => {
       const index = state.reservations.findIndex((item) => item.id === reservation.id);
