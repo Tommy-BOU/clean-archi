@@ -82,10 +82,23 @@
 
         <section class="catalog-section" aria-labelledby="catalog-title">
           <div class="section-heading">
-            <div><p class="eyebrow">À DÉCOUVRIR</p><h2 id="catalog-title">Le catalogue</h2></div>
-            <label class="search-box"><span aria-hidden="true">⌕</span><input id="book-search" type="search" placeholder="Titre ou auteur" aria-label="Rechercher un livre"></label>
+            <div><p class="eyebrow">À DÉCOUVRIR <span id="catalog-count" class="catalog-count"></span></p><h2 id="catalog-title">Le catalogue</h2></div>
+            <div class="catalog-tools">
+              <label class="search-box"><span aria-hidden="true">⌕</span><input id="book-search" type="search" placeholder="Titre ou auteur" aria-label="Rechercher un livre"></label>
+              <select id="genre-filter" class="catalog-select" aria-label="Filtrer par genre"><option value="">Tous les genres</option></select>
+              <select id="book-sort" class="catalog-select" aria-label="Trier les livres"><option value="genre">Trier par genre</option><option value="title">Trier par titre</option></select>
+            </div>
           </div>
+          <label class="hide-reserved"><input id="hide-reserved" type="checkbox"><span class="checkbox-mark" aria-hidden="true"></span><span>Masquer les livres déjà réservés</span></label>
           <div id="book-grid" class="book-grid"><div class="loading-state">Chargement du catalogue…</div></div>
+          <nav id="catalog-pagination" class="catalog-pagination" aria-label="Pagination du catalogue" hidden>
+            <span id="pagination-summary" class="pagination-summary"></span>
+            <div class="pagination-controls">
+              <button id="page-previous" class="page-arrow" type="button" aria-label="Page précédente">←</button>
+              <div id="page-buttons" class="page-buttons"></div>
+              <button id="page-next" class="page-arrow" type="button" aria-label="Page suivante">→</button>
+            </div>
+          </nav>
         </section>
 
         <section class="reservations-section" aria-labelledby="reservations-title">

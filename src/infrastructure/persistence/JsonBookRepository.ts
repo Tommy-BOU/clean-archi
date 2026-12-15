@@ -14,7 +14,10 @@ export class JsonBookRepository implements BookRepository {
       }
 
       const defaults = new Map(books.map((book) => [book.id, book]));
-      let changed = false;
+      const existingIds = new Set(state.books.map((book) => book.id));
+      const additions = books.filter((book) => !existingIds.has(book.id)).map((book) => ({ ...book }));
+      let changed = additions.length > 0;
+      state.books.push(...additions);
       state.books = state.books.map((book) => {
         const coverUrl = defaults.get(book.id)?.coverUrl;
         if (!book.coverUrl && coverUrl) {

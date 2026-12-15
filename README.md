@@ -51,6 +51,8 @@ Le fichier [data/mediatheque.json](data/mediatheque.json) contient le catalogue 
 
 Les cartes utilisent les couvertures Open Library lorsqu'elles existent ; si une couverture manque ou ne peut pas être chargée, elles affichent une photo de livre Unsplash en repli.
 
+Le catalogue peut être filtré par genre, trié par genre ou par titre, et les livres déjà réservés peuvent être masqués. Chaque carte indique aussi si le membre connecté a déjà réservé le livre, même si cette réservation a ensuite été annulée. Le catalogue contient 112 livres de démonstration et s'affiche par pages de 12 titres.
+
 ## Architecture
 
 - `src/domain` : entités et règles métier, sans dépendance HTTP.

@@ -1,6 +1,7 @@
 import type { Book } from '../../domain/books/Book';
+import { extraBooks } from './extraBooks';
 
-export const seedBooks: Book[] = [
+const originalBooks: Book[] = [
   { id: 'D9', title: 'Le Petit Prince', author: 'Antoine de Saint-Exupéry', category: 'Roman', year: 1943, description: 'Un aviateur rencontre un jeune voyageur venu d’une autre planète.', coverUrl: 'https://covers.openlibrary.org/b/olid/OL17764184M-M.jpg?default=false' },
   { id: 'D10', title: 'L’Étranger', author: 'Albert Camus', category: 'Roman', year: 1942, description: 'Le parcours de Meursault, un homme étranger aux conventions de son époque.', coverUrl: 'https://covers.openlibrary.org/b/olid/OL8837373M-M.jpg?default=false' },
   { id: 'D11', title: 'Vingt mille lieues sous les mers', author: 'Jules Verne', category: 'Aventure', year: 1870, description: 'Une expédition fascinante à bord du sous-marin Nautilus.', coverUrl: 'https://covers.openlibrary.org/b/olid/OL13533308M-M.jpg?default=false' },
@@ -14,3 +15,5 @@ export const seedBooks: Book[] = [
   { id: 'D19', title: 'Germinal', author: 'Émile Zola', category: 'Roman', year: 1885, description: 'La vie des mineurs et les luttes ouvrières dans le nord de la France.', coverUrl: 'https://covers.openlibrary.org/b/olid/OL478567M-M.jpg?default=false' },
   { id: 'TAMER3', title: 'Les Aventures de Tintin : Le Secret de la Licorne', author: 'Hergé', category: 'Bande dessinée', year: 1943, description: 'Tintin et le capitaine Haddock partent sur la piste d’un trésor.', coverUrl: 'https://covers.openlibrary.org/b/olid/OL22319634M-M.jpg?default=false' },
 ];
+
+export const seedBooks: Book[] = [...originalBooks, ...extraBooks];

@@ -9,14 +9,21 @@ export function createBooksRouter(
   requireUser: RequestHandler,
 ): Router {
   const router = Router();
-  router.get('/', requireUser, async (_request, response) => {
-    const [books, reservedIds] = await Promise.all([
+  router.get('/', requireUser, async (request, response) => {
+    const userId = request.user!.id;
+    const [books, reservedIds, userReservations] = await Promise.all([
       repository.findAll(),
       reservations.listActiveDocumentIds(),
+      reservations.findByUser(userId),
     ]);
     const reserved = new Set(reservedIds);
+    const previouslyReserved = new Set(userReservations.map((reservation) => reservation.documentId));
     response.json({
-      books: books.map((book) => ({ ...book, available: !reserved.has(book.id) })),
+      books: books.map((book) => ({
+        ...book,
+        available: !reserved.has(book.id),
+        previouslyReserved: previouslyReserved.has(book.id),
+      })),
     });
   });
   return router;
