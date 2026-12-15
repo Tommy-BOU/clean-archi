@@ -25,7 +25,7 @@ export class MongoDatabase {
   private database!: Db;
 
   constructor(uri: string, databaseName: string) {
-    this.client = new MongoClient(uri);
+    this.client = new MongoClient(uri, { serverSelectionTimeoutMS: 3000 });
     this.databaseName = databaseName;
   }
 

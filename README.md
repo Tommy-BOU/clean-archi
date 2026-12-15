@@ -70,3 +70,14 @@ Compiler et lancer la version compilée :
 npm run build
 npm start
 ```
+
+## Tests
+
+La campagne est organisée en trois niveaux :
+
+- `npm run test:unit` : règles métier et cas d'usage, sans MongoDB.
+- `npm run test:integration` : dépôts MongoDB, index d'unicité et import du fichier JSON.
+- `npm run test:e2e` : parcours HTTP complet d'un membre à travers l'inscription, la connexion, le catalogue et les réservations.
+- `npm test` : toute la campagne.
+
+MongoDB doit être démarré pour les tests d'intégration et de parcours. Ils utilisent `MONGODB_TEST_URI` ou, par défaut, `mongodb://127.0.0.1:27017`. Chaque exécution crée une base au nom aléatoire `mediatheque_test_*` et la supprime ensuite ; elle ne touche pas à la base de développement `mediatheque`. Pour viser une instance séparée, définissez `MONGODB_TEST_URI` avant de lancer les tests.

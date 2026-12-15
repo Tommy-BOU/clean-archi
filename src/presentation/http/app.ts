@@ -1,4 +1,5 @@
 import express, { type ErrorRequestHandler } from 'express';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { OrderRepository } from '../../application/orders/OrderRepository';
 import type { ReservationRepository } from '../../application/reservations/ReservationRepository';
@@ -20,9 +21,11 @@ export function createApp(
 ) {
   const app = express();
   const requireUser = createRequireUser(auth);
+  const workingDirectoryPublic = path.resolve(process.cwd(), 'public');
+  const bundledPublic = path.resolve(__dirname, '../../../public');
 
   app.disable('x-powered-by');
-  app.use(express.static(path.resolve(__dirname, '../../../public')));
+  app.use(express.static(existsSync(workingDirectoryPublic) ? workingDirectoryPublic : bundledPublic));
   app.use(express.json());
   app.use('/api/health', healthRouter);
   app.use('/api/auth', createAuthRouter(auth));

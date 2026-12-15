@@ -11,6 +11,10 @@ Portail de médiathèque avec API REST Node.js/TypeScript et interface HTML/CSS/
 - `npm run dev` : démarrer en mode développement.
 - `npm run build` : compiler TypeScript dans `dist/`.
 - `npm start` : démarrer la version compilée.
+- `npm run test:unit` : tests unitaires sans base.
+- `npm run test:integration` : tests des dépôts MongoDB.
+- `npm run test:e2e` : parcours HTTP de bout en bout.
+- `npm test` : campagne complète (MongoDB doit être actif pour l'intégration et l'E2E).
 
 L'API écoute sur le port `3000` par défaut. `PORT` permet de le modifier. La persistance active est MongoDB ; `MONGODB_URI` et `MONGODB_DATABASE` configurent la connexion (défauts : `mongodb://127.0.0.1:27017` et `mediatheque`). Au premier démarrage d'une base vide, `DATA_FILE` (défaut `data/mediatheque.json`) est importé s'il existe. Le JSON n'est pas réécrit et sert de sauvegarde. Le catalogue factice est inséré s'il manque des titres.
 
